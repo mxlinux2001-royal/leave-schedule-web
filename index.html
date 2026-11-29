@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>專業師傅排假與休假表系統</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #1f4e78;
+      --primary-hover: #163a5a;
+      --accent: #2e7d32;
+      --warn: #b26a00;
+      --danger: #c62828;
+      --border: #cfd8dc;
+      --weekend-bg: #fff2a6;
+      --text: #1e293b;
+      --muted: #64748b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    .header-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .header-title {
+      margin: 0;
+      font-size: 1.35rem;
+      color: var(--primary);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .badge-open { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
+    .badge-locked { background: #fff3e0; color: #e65100; border: 1px solid #ffcc80; }
+    .badge-admin { background: #e3f2fd; color: #0d47a1; border: 1px solid #90caf9; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    input, select, button {
+      font-family: inherit;
+      font-size: 0.95rem;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #94a3b8;
+    }
+
+    input:focus, select:focus {
+      outline: 2px solid var(--primary);
+      border-color: var(--primary);
+    }
+
+    button {
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      font-weight: 600;
+      transition: background 0.15s;
+    }
+
+    button:hover:not(:disabled) { background: var(--primary-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    button.secondary { background: #475569; }
+    button.secondary:hover:not(:disabled) { background: #334155; }
+    button.danger { background: var(--danger); }
+    button.danger:hover:not(:disabled) { background: #9e1b1b; }
+    button.success { background: var(--accent); }
+    button.success:hover:not(:disabled) { background: #1e5622; }
+
+    .checkbox-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-top: 6px;
+      font-size: 0.92rem;
+    }
+
+    .checkbox-line input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      margin: 0;
+    }
+
+    .quota-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+
+    .alert {
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-top: 12px;
+      font-size: 0.92rem;
+      display: none;
+    }
+
+    .alert.show { display: block; }
+    .alert-ok { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
+    .alert-err { background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; }
+
+    /* 12月專業師傅休假表樣式 */
+    .sheet-wrapper {
+      overflow-x: auto;
+      margin-top: 12px;
+    }
+
+    table.schedule-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 1180px;
+      font-size: 0.85rem;
+      text-align: center;
+      background: #fff;
+    }
+
+    .schedule-table th,
+    .schedule-table td {
+      border: 1px solid #475569;
+      padding: 3px 2px;
+      height: 24px;
+      vertical-align: middle;
+    }
+
+    .schedule-title-row th {
+      font-size: 1.15rem;
+      font-weight: 700;
+      background: #fff;
+      padding: 6px;
+    }
+
+    .shift-label-col {
+      width: 72px;
+      font-weight: 700;
+      background: #f8fafc;
+    }
+
+    .weekend-col {
+      background-color: var(--weekend-bg) !important;
+    }
+
+    .emp-chip {
+      display: inline-block;
+      padding: 0 4px;
+      border-radius: 4px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .emp-chip:hover {
+      outline: 1.5px solid var(--primary);
+    }
+
+    .emp-chip.over-quota {
+      color: var(--danger);
+      background: #ffebee;
+      border: 1px solid #ef5350;
+    }
+
+    .emp-chip.special-leave {
+      text-decoration: underline;
+    }
+
+    .notes-box {
+      border: 1px solid #475569;
+      border-top: none;
+      padding: 8px 12px;
+      background: #fff;
+      font-size: 0.9rem;
+      min-height: 44px;
+    }
+
+    .records-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 0.88rem;
+    }
+
+    .records-table th,
+    .records-table td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 8px;
+      text-align: left;
+    }
+
+    .records-table th {
+      background: #f1f5f9;
+    }
+
+    .hidden { display: none !important; }
+
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff; }
+      .card { border: none; box-shadow: none; padding: 0; }
+      .container { max-width: 100%; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 頂部狀態列 -->
+    <div class="card header-bar">
+      <div>
+        <h1 class="header-title">專業師傅排假與月休假表系統</h1>
+        <div id="windowStatusText" style="font-size:0.9rem; color:var(--muted); margin-top:4px;">
+          尚未連線查詢排假時段狀態
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span id="windowBadge" class="badge badge-locked">狀態未確認</span>
+        <span id="roleBadge" class="badge badge-admin hidden">系統管理員</span>
+        <button id="logoutBtn" class="secondary hidden" onclick="logout()">登出</button>
+      </div>
+    </div>
+
+    <!-- 連線與員工編號登入區 -->
+    <div id="loginCard" class="card no-print">
+      <h2 style="margin:0 0 12px 0; font-size:1.05rem;">員工編號登入</h2>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="apiUrlInput">Apps Script 網址（Web App URL）</label>
+          <input type="text" id="apiUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div class="form-group">
+          <label for="loginEmpCode">員工編號</label>
+          <input type="text" id="loginEmpCode" placeholder="例如：67" />
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">登入密碼</label>
+          <input type="password" id="loginPassword" placeholder="請輸入密碼" />
+        </div>
+        <div class="form-group">
+          <button onclick="login()">登入系統</button>
+        </div>
+      </div>
+      <div id="loginAlert" class="alert alert-err"></div>
+    </div>
+
+    <!-- 登入後主工作區 -->
+    <div id="mainWorkspace" class="hidden">
+      <!-- 排假操作表單 -->
+      <div class="card no-print">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <h2 id="formModeTitle" style="margin:0; font-size:1.05rem;">新增休假</h2>
+          <div id="userInfoBar" style="font-size:0.92rem; font-weight:600;"></div>
+        </div>
+
+        <form id="leaveForm" onsubmit="submitLeaveForm(event)">
+          <input type="hidden" id="editingRecordId" value="" />
+          <input type="hidden" id="editingSyncGroupId" value="" />
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="yearMonthSelect">查詢/排假年月</label>
+              <input type="month" id="yearMonthSelect" value="2026-12" onchange="loadScheduleData()" required />
+            </div>
+
+            <div class="form-group">
+              <label for="targetEmpSelect">排假員工編號</label>
+              <select id="targetEmpSelect" onchange="onTargetEmpChange()"></select>
+            </div>
+
+            <div class="form-group">
+              <label for="leaveDateInput">休假日期</label>
+              <input type="date" id="leaveDateInput" onchange="onLeaveDateChange()" required />
+            </div>
+
+            <div class="form-group">
+              <label for="leaveTypeSelect">假別</label>
+              <select id="leaveTypeSelect" onchange="onLeaveTypeChange()"></select>
+            </div>
+
+            <div class="form-group">
+              <label for="exceptionReasonInput">特例事由（選填/特例用）</label>
+              <input type="text" id="exceptionReasonInput" placeholder="如：店長特准、有事必休" />
+            </div>
+
+            <div class="form-group">
+              <div class="checkbox-line">
+                <input type="checkbox" id="hasProofCheckbox" />
+                <label for="hasProofCheckbox" style="font-weight:500; margin:0;">已附證明</label>
+              </div>
+              <div id="syncPartnerWrap" class="checkbox-line">
+                <input type="checkbox" id="syncPartnerCheckbox" />
+                <label id="syncPartnerLabel" for="syncPartnerCheckbox" style="font-weight:500; margin:0;">同步幫伴侶排假</label>
+              </div>
+            </div>
+          </div>
+
+          <!-- 連動群組修改/刪除選項（編輯既有連動單時顯示） -->
+          <div id="syncGroupActionWrap" class="checkbox-line hidden" style="margin-top:8px; color:var(--primary);">
+            <input type="checkbox" id="syncGroupModifyCheckbox" checked />
+            <label for="syncGroupModifyCheckbox" style="color:var(--primary); margin:0;">
+              此假單有伴侶連動紀錄，勾選則「連同伴侶那筆一起修改/刪除」；取消則「僅修改/刪除這一筆」
+            </label>
+          </div>
+
+          <div style="display:flex; gap:10px; margin-top:14px; flex-wrap:wrap;">
+            <button type="submit" id="submitLeaveBtn" class="success">儲存休假</button>
+            <button type="button" id="cancelEditBtn" class="secondary hidden" onclick="resetFormMode()">取消修改</button>
+            <button type="button" class="secondary" onclick="loadScheduleData()">重新整理資料</button>
+            <button type="button" class="secondary" onclick="window.print()">列印 / 匯出休假表</button>
+          </div>
+        </form>
+
+        <!-- 個人上下期已休天數統計 -->
+        <div id="personalQuotaSummary" class="quota-summary"></div>
+
+        <!-- 操作回饋訊息 -->
+        <div id="actionAlert" class="alert"></div>
+      </div>
+
+      <!-- 月休假表主畫面（還原專業師傅休假表版面） -->
+      <div class="card">
+        <div class="sheet-wrapper">
+          <table class="schedule-table" id="scheduleTable">
+            <thead id="scheduleThead"></thead>
+            <tbody id="scheduleTbody"></tbody>
+          </table>
+          <div class="notes-box" id="scheduleNotesBox"></div>
+        </div>
+      </div>
+
+      <!-- 我的 / 可管理休假明細列表（方便點選修改或刪除） -->
+      <div class="card no-print">
+        <h3 style="margin:0 0 8px 0; font-size:1rem;">休假明細清單（點擊「修改」或「刪除」可調整）</h3>
+        <div style="overflow-x:auto;">
+          <table class="records-table">
+            <thead>
+              <tr>
+                <th>日期</th>
+                <th>期別</th>
+                <th>員工編號</th>
+                <th>班別</th>
+                <th>假別</th>
+                <th>超休</th>
+                <th>特例事由/證明</th>
+                <th>連動群組</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="recordsListTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const WEEKDAY_CH = ['日', '一', '二', '三', '四', '五', '六'];
+    const DEFAULT_RULES = [
+      { 假別: '自排假', 上期天數上限: 3, 下期天數上限: 3, 需要證明: '否', 可忽略名額上限: '否', 可忽略期別上限: '否', 員工可自行排假: '是' },
+      { 假別: '病事假', 上期天數上限: 1, 下期天數上限: 1, 需要證明: '否', 可忽略名額上限: '否', 可忽略期別上限: '否', 員工可自行排假: '是' },
+      { 假別: '期休', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '否', 可忽略期別上限: '是', 員工可自行排假: '是' },
+      { 假別: '旅遊出國', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '是', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '是' },
+      { 假別: '生病證明', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '是', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '是' },
+      { 假別: '店長特准假', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '是' },
+      { 假別: '有事必休假', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '是' }
+    ];
+
+    const state = {
+      apiUrl: localStorage.getItem('LEAVE_API_URL') || '',
+      token: '',
+      user: null,
+      windowInfo: null,
+      employees: [],
+      quotas: [],
+      rules: DEFAULT_RULES,
+      records: [],
+      notes: []
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('apiUrlInput').value = state.apiUrl;
+      const ym = document.getElementById('yearMonthSelect').value;
+      document.getElementById('leaveDateInput').value = `${ym}-01`;
+      pingServer();
+    });
+
+    function getApiUrl() {
+      const url = document.getElementById('apiUrlInput').value.trim();
+      if (url) {
+        state.apiUrl = url;
+        localStorage.setItem('LEAVE_API_URL', url);
+      }
+      return url;
+    }
+
+    async function callBackend(action, payload = {}) {
+      const url = getApiUrl();
+      if (!url) {
+        throw new Error('請先填入 Google Apps Script 網頁應用程式網址');
+      }
+      // 使用 text/plain 避免部分瀏覽器對 application/json 觸發額外預檢限制
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, payload })
+      });
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch (e) {
+        throw new Error('後端回應非有效 JSON，請確認 Apps Script 部署權限');
+      }
+    }
+
+    async function pingServer() {
+      const url = getApiUrl();
+      if (!url) return;
+      try {
+        const data = await callBackend('ping', {});
+        if (data.ok && data.windowInfo) {
+          applyWindowInfo(data.windowInfo);
+        }
+      } catch (e) {
+        // 尚未登入時靜默略過
+      }
+    }
+
+    function applyWindowInfo(info) {
+      state.windowInfo = info;
+      const badge = document.getElementById('windowBadge');
+      const text = document.getElementById('windowStatusText');
+      text.textContent = `${info.description}（系統日期：${info.today}）`;
+      if (info.isStaffOpenWindow) {
+        badge.textContent = '23~28日 開放排假中';
+        badge.className = 'badge badge-open';
+      } else {
+        badge.textContent = '非23~28日 管理員鎖定中';
+        badge.className = 'badge badge-locked';
+      }
+    }
+
+    async function login() {
+      const empCode = document.getElementById('loginEmpCode').value.trim();
+      const password = document.getElementById('loginPassword').value.trim();
+      const alertEl = document.getElementById('loginAlert');
+      alertEl.classList.remove('show');
+
+      try {
+        const res = await callBackend('login', { emp_code: empCode, password });
+        if (!res.ok) {
+          alertEl.textContent = res.message || '登入失敗';
+          alertEl.classList.add('show');
+          return;
+        }
+        state.token = res.token;
+        state.user = res.user;
+        applyWindowInfo(res.windowInfo);
+
+        document.getElementById('loginCard').classList.add('hidden');
+        document.getElementById('mainWorkspace').classList.remove('hidden');
+        document.getElementById('logoutBtn').classList.remove('hidden');
+
+        const isAdmin = state.user.role === '系統管理員';
+        const roleBadge = document.getElementById('roleBadge');
+        roleBadge.textContent = state.user.role;
+        roleBadge.classList.remove('hidden');
+
+        const partnerText = state.user.partner
+          ? `｜伴侶：${state.user.partner.emp_code} ${state.user.partner.name}（${state.user.partner.shift_type}）`
+          : '';
+        document.getElementById('userInfoBar').textContent =
+          `登入者：${state.user.emp_code} ${state.user.name}（${state.user.shift_type}）${partnerText}`;
+
+        const canEdit = isAdmin || (state.windowInfo && state.windowInfo.isStaffOpenWindow);
+        setFormEditable(canEdit);
+
+        await loadScheduleData();
+      } catch (err) {
+        alertEl.textContent = err.message;
+        alertEl.classList.add('show');
+      }
+    }
+
+    function logout() {
+      state.token = '';
+      state.user = null;
+      document.getElementById('loginPassword').value = '';
+      document.getElementById('loginCard').classList.remove('hidden');
+      document.getElementById('mainWorkspace').classList.add('hidden');
+      document.getElementById('logoutBtn').classList.add('hidden');
+      document.getElementById('roleBadge').classList.add('hidden');
+      resetFormMode();
+    }
+
+    function setFormEditable(canEdit) {
+      const inputs = document.querySelectorAll('#leaveForm input, #leaveForm select, #submitLeaveBtn');
+      inputs.forEach(el => {
+        if (el.id === 'yearMonthSelect') return; // 允許切換年月檢視報表
+        el.disabled = !canEdit;
+      });
+      if (!canEdit) {
+        showAlert('目前非每月 23～28 日排假開放期，一般員工為唯讀檢視模式（僅系統管理員可新增/修改/刪除）。', false);
+      } else {
+        hideAlert();
+      }
+    }
+
+    async function loadScheduleData() {
+      if (!state.token) return;
+      const yearMonth = document.getElementById('yearMonthSelect').value;
+      if (!yearMonth) return;
+
+      // 同步日期輸入框落在選定年月內
+      const dateInput = document.getElementById('leaveDateInput');
+      if (!dateInput.value || !dateInput.value.startsWith(yearMonth)) {
+        dateInput.value = `${yearMonth}-01`;
+      }
+
+      try {
+        const res = await callBackend('getScheduleData', {
+          token: state.token,
+          year_month: yearMonth
+        });
+        if (!res.ok) {
+          showAlert(res.message || '載入資料失敗', false);
+          return;
+        }
+        applyWindowInfo(res.windowInfo);
+        state.employees = res.employees || [];
+        state.quotas = res.quotas || [];
+        state.rules = (res.rules && res.rules.length > 0) ? res.rules : DEFAULT_RULES;
+        state.records = res.records || [];
+        state.notes = res.notes || [];
+
+        const isAdmin = state.user.role === '系統管理員';
+        setFormEditable(isAdmin || state.windowInfo.isStaffOpenWindow);
+
+        populateEmployeeSelect();
+        populateRuleSelect();
+        renderScheduleTable(yearMonth);
+        renderPersonalSummary(yearMonth);
+        renderRecordsList();
+      } catch (err) {
+        showAlert(err.message, false);
+      }
+    }
+
+    function populateEmployeeSelect() {
+      const select = document.getElementById('targetEmpSelect');
+      const prevVal = select.value;
+      select.innerHTML = '';
+
+      const isAdmin = state.user.role === '系統管理員';
+      let candidates = [];
+
+      if (isAdmin) {
+        candidates = state.employees;
+      } else {
+        const allowedCodes = [state.user.emp_code];
+        if (state.user.partner && state.user.partner.emp_code) {
+          allowedCodes.push(state.user.partner.emp_code);
+        }
+        candidates = state.employees.filter(e => allowedCodes.includes(String(e.員工編號)));
+      }
+
+      candidates.forEach(emp => {
+        const opt = document.createElement('option');
+        opt.value = emp.員工編號;
+        opt.textContent = `${emp.員工編號} - ${emp.姓名}（${emp.班別}）`;
+        select.appendChild(opt);
+      });
+
+      if (prevVal && [...select.options].some(o => o.value === prevVal)) {
+        select.value = prevVal;
+      } else {
+        select.value = state.user.emp_code;
+      }
+      onTargetEmpChange();
+    }
+
+    function populateRuleSelect() {
+      const select = document.getElementById('leaveTypeSelect');
+      const prevVal = select.value;
+      const isAdmin = state.user.role === '系統管理員';
+      select.innerHTML = '';
+
+      state.rules.forEach(r => {
+        const typeName = String(r['假別'] || '').trim();
+        if (!typeName) return;
+        const staffAllowed = isYes(r['員工可自行排假']);
+        if (!isAdmin && !staffAllowed) return;
+
+        const opt = document.createElement('option');
+        opt.value = typeName;
+        opt.textContent = typeName;
+        select.appendChild(opt);
+      });
+
+      if (prevVal && [...select.options].some(o => o.value === prevVal)) {
+        select.value = prevVal;
+      }
+      onLeaveTypeChange();
+    }
+
+    function onTargetEmpChange() {
+      const selectedCode = document.getElementById('targetEmpSelect').value;
+      const emp = state.employees.find(e => String(e.員工編號) === String(selectedCode));
+      const partnerCode = emp ? String(emp.伴侶員工編號 || '').trim() : '';
+      const partner = partnerCode ? state.employees.find(e => String(e.員工編號) === partnerCode) : null;
+
+      const wrap = document.getElementById('syncPartnerWrap');
+      const cb = document.getElementById('syncPartnerCheckbox');
+      const lbl = document.getElementById('syncPartnerLabel');
+      const isEditing = Boolean(document.getElementById('editingRecordId').value);
+
+      if (partner && !isEditing) {
+        wrap.classList.remove('hidden');
+        lbl.textContent = `同步幫伴侶排假（${partner.員工編號} ${partner.姓名} / ${partner.班別}）`;
+      } else {
+        wrap.classList.add('hidden');
+        cb.checked = false;
+      }
+      renderPersonalSummary(document.getElementById('yearMonthSelect').value);
+    }
+
+    function onLeaveDateChange() {
+      const dateVal = document.getElementById('leaveDateInput').value;
+      if (dateVal && dateVal.length >= 7) {
+        const ym = dateVal.slice(0, 7);
+        const ymInput = document.getElementById('yearMonthSelect');
+        if (ymInput.value !== ym) {
+          ymInput.value = ym;
+          loadScheduleData();
+        } else {
+          renderPersonalSummary(ym);
+        }
+      }
+    }
+
+    function onLeaveTypeChange() {
+      const typeName = document.getElementById('leaveTypeSelect').value;
+      const rule = state.rules.find(r => String(r['假別']).trim() === typeName);
+      if (rule && isYes(rule['需要證明'])) {
+        document.getElementById('hasProofCheckbox').checked = true;
+      }
+    }
+
+    function renderPersonalSummary(yearMonth) {
+      const box = document.getElementById('personalQuotaSummary');
+      const empCode = document.getElementById('targetEmpSelect').value || state.user.emp_code;
+      const empRecords = state.records.filter(r =>
+        String(r['員工編號']) === String(empCode) &&
+        String(r['年月']) === yearMonth
+      );
+
+      const countBy = (period, leaveType) => empRecords.filter(r =>
+        r['上下期'] === period && (!leaveType || r['假別'] === leaveType)
+      ).length;
+
+      box.innerHTML = `
+        <strong>目前查看編號 ${empCode}（${yearMonth}）已排天數：</strong>
+        <span>上期（1~15日）：總計 ${countBy('上期')} 天（自排假 ${countBy('上期', '自排假')}/3、病事假 ${countBy('上期', '病事假')}/1、期休 ${countBy('上期', '期休')}）</span>
+        <span>下期（16~月底）：總計 ${countBy('下期')} 天（自排假 ${countBy('下期', '自排假')}/3、病事假 ${countBy('下期', '病事假')}/1、期休 ${countBy('下期', '期休')}）</span>
+      `;
+    }
+
+    async function submitLeaveForm(e) {
+      e.preventDefault();
+      const editingId = document.getElementById('editingRecordId').value.trim();
+      const syncGroupId = document.getElementById('editingSyncGroupId').value.trim();
+      const empCode = document.getElementById('targetEmpSelect').value;
+      const leaveDate = document.getElementById('leaveDateInput').value;
+      const leaveType = document.getElementById('leaveTypeSelect').value;
+      const exceptionReason = document.getElementById('exceptionReasonInput').value.trim();
+      const hasProof = document.getElementById('hasProofCheckbox').checked ? '是' : '否';
+      const syncPartner = document.getElementById('syncPartnerCheckbox').checked;
+      const syncGroup = document.getElementById('syncGroupModifyCheckbox').checked;
+
+      try {
+        if (editingId) {
+          const res = await callBackend('updateLeave', {
+            token: state.token,
+            record_id: editingId,
+            leave_date: leaveDate,
+            leave_type: leaveType,
+            has_proof: hasProof,
+            exception_reason: exceptionReason,
+            sync_group: Boolean(syncGroupId && syncGroup)
+          });
+          if (!res.ok) {
+            showAlert(res.message, false);
+            return;
+          }
+          showAlert(res.message, true);
+          resetFormMode();
+          await loadScheduleData();
+        } else {
+          let payload = {
+            token: state.token,
+            emp_code: empCode,
+            leave_date: leaveDate,
+            leave_type: leaveType,
+            has_proof: hasProof,
+            exception_reason: exceptionReason,
+            sync_partner: syncPartner,
+            allow_partial_partner: false
+          };
+
+          let res = await callBackend('createLeave', payload);
+          // 若伴侶名額或期別額度不足，詢問是否僅幫本人排假
+          if (!res.ok && res.canPartial && syncPartner) {
+            const confirmPartial = confirm(`${res.message}\n\n是否改為「僅幫 ${empCode} 本人新增休假」？`);
+            if (confirmPartial) {
+              payload.allow_partial_partner = true;
+              res = await callBackend('createLeave', payload);
+            }
+          }
+
+          if (!res.ok) {
+            showAlert(res.message, false);
+            return;
+          }
+          showAlert(res.message, true);
+          await loadScheduleData();
+        }
+      } catch (err) {
+        showAlert(err.message, false);
+      }
+    }
+
+    function startEditRecord(recordId) {
+      const rec = state.records.find(r => r['單號'] === recordId);
+      if (!rec) return;
+
+      document.getElementById('editingRecordId').value = rec['單號'];
+      document.getElementById('editingSyncGroupId').value = rec['連動群組編號'] || '';
+      document.getElementById('targetEmpSelect').value = rec['員工編號'];
+      document.getElementById('leaveDateInput').value = rec['休假日期'];
+      document.getElementById('leaveTypeSelect').value = rec['假別'];
+      document.getElementById('exceptionReasonInput').value = rec['特例事由'] || '';
+      document.getElementById('hasProofCheckbox').checked = (rec['已附證明'] === '是');
+
+      document.getElementById('formModeTitle').textContent = `修改休假（單號：${rec['單號']}）`;
+      document.getElementById('submitLeaveBtn').textContent = '更新休假';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      document.getElementById('syncPartnerWrap').classList.add('hidden');
+
+      const syncWrap = document.getElementById('syncGroupActionWrap');
+      if (rec['連動群組編號']) {
+        syncWrap.classList.remove('hidden');
+        document.getElementById('syncGroupModifyCheckbox').checked = true;
+      } else {
+        syncWrap.classList.add('hidden');
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetFormMode() {
+      document.getElementById('editingRecordId').value = '';
+      document.getElementById('editingSyncGroupId').value = '';
+      document.getElementById('exceptionReasonInput').value = '';
+      document.getElementById('hasProofCheckbox').checked = false;
+      document.getElementById('syncPartnerCheckbox').checked = false;
+      document.getElementById('formModeTitle').textContent = '新增休假';
+      document.getElementById('submitLeaveBtn').textContent = '儲存休假';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+      document.getElementById('syncGroupActionWrap').classList.add('hidden');
+      onTargetEmpChange();
+    }
+
+    async function deleteRecord(recordId) {
+      const rec = state.records.find(r => r['單號'] === recordId);
+      if (!rec) return;
+
+      let syncGroup = false;
+      let promptMsg = `確定要刪除 ${rec['休假日期']} 員工 ${rec['員工編號']} 的「${rec['假別']}」嗎？`;
+      if (rec['連動群組編號']) {
+        syncGroup = confirm(`${promptMsg}\n\n此紀錄有伴侶連動（${rec['連動群組編號']}）：\n按「確定」＝連同伴侶一起刪除\n按「取消」＝不刪除`);
+        if (!syncGroup) return;
+      } else {
+        if (!confirm(promptMsg)) return;
+      }
+
+      try {
+        const res = await callBackend('deleteLeave', {
+          token: state.token,
+          record_id: recordId,
+          sync_group: syncGroup
+        });
+        if (!res.ok) {
+          showAlert(res.message, false);
+          return;
+        }
+        showAlert(res.message, true);
+        if (document.getElementById('editingRecordId').value === recordId) {
+          resetFormMode();
+        }
+        await loadScheduleData();
+      } catch (err) {
+        showAlert(err.message, false);
+      }
+    }
+
+    // ==========================================
+    // 還原「12月專業師傅休假表」版面渲染
+    // ==========================================
+    function renderScheduleTable(yearMonth) {
+      const [yStr, mStr] = yearMonth.split('-');
+      const year = Number(yStr);
+      const month = Number(mStr);
+      const daysInMonth = new Date(year, month, 0).getDate();
+
+      const daysMeta = [];
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `${yearMonth}-${String(d).padStart(2, '0')}`;
+        const dow = new Date(Date.UTC(year, month - 1, d)).getUTCDay();
+        daysMeta.push({
+          day: d,
+          dateStr,
+          dow,
+          weekdayCh: WEEKDAY_CH[dow],
+          isWeekend: (dow === 0 || dow === 6)
+        });
+      }
+
+      // 表頭：標題列 + 日期列 + 星期列
+      let theadHtml = `
+        <tr class="schedule-title-row">
+          <th colspan="${daysInMonth + 1}">${month} 月專業師傅休假表</th>
+        </tr>
+        <tr>
+          <th class="shift-label-col">日期</th>
+          ${daysMeta.map(d => `<th class="${d.isWeekend ? 'weekend-col' : ''}">${d.day}</th>`).join('')}
+        </tr>
+        <tr>
+          <th class="shift-label-col">星期</th>
+          ${daysMeta.map(d => `<th class="${d.isWeekend ? 'weekend-col' : ''}">${d.weekdayCh}</th>`).join('')}
+        </tr>
+      `;
+      document.getElementById('scheduleThead').innerHTML = theadHtml;
+
+      const shifts = [
+        { name: '早班', timeLabel: '10~12', defaultWeekday: 10, defaultWeekend: 8 },
+        { name: '中班', timeLabel: '14~16', defaultWeekday: 4, defaultWeekend: 3 },
+        { name: '晚班', timeLabel: '18~20', defaultWeekday: 5, defaultWeekend: 4 }
+      ];
+
+      let tbodyHtml = '';
+
+      shifts.forEach(sh => {
+        const qObj = state.quotas.find(q => String(q['班別']).trim() === sh.name);
+        const wdMax = qObj ? Number(qObj['平日休假上限']) : sh.defaultWeekday;
+        const weMax = qObj ? Number(qObj['假日休假上限']) : sh.defaultWeekend;
+
+        // 計算每天該班別休假清單與上限，並決定該班別區塊需要幾列（基本列數 + 任何單日超出的列數）
+        const dayColumnsData = daysMeta.map(d => {
+          const limit = d.isWeekend ? weMax : wdMax;
+          const list = state.records.filter(r =>
+            r['休假日期'] === d.dateStr && String(r['班別']).trim() === sh.name
+          );
+          return { ...d, limit, list };
+        });
+
+        const baseRows = Math.max(wdMax, weMax);
+        const maxActualCount = Math.max(baseRows, ...dayColumnsData.map(c => c.list.length));
+
+        for (let rIdx = 0; rIdx < maxActualCount; rIdx++) {
+          tbodyHtml += '<tr>';
+
+          if (rIdx === 0) {
+            tbodyHtml += `
+              <td class="shift-label-col" rowspan="${maxActualCount}">
+                <div>${sh.timeLabel}</div>
+                <div>${sh.name}</div>
+                <div style="font-size:0.75rem; color:#475569;">平${wdMax}/假${weMax}</div>
+              </td>
+            `;
+          }
+
+          dayColumnsData.forEach(col => {
+            const rec = col.list[rIdx];
+            const isOver = rec && (rIdx >= col.limit || rec['是否超休'] === '是');
+            const isSpecial = rec && ['期休', '旅遊出國', '生病證明', '店長特准假', '有事必休假'].includes(rec['假別']);
+            const cellClass = col.isWeekend ? 'weekend-col' : '';
+
+            if (rec) {
+              const chipClasses = ['emp-chip'];
+              if (isOver) chipClasses.push('over-quota');
+              if (isSpecial) chipClasses.push('special-leave');
+              const titleTip = `${rec['員工編號']}｜${rec['假別']}${rec['特例事由'] ? '（' + rec['特例事由'] + '）' : ''}${isOver ? ' [超休]' : ''}`;
+              tbodyHtml += `
+                <td class="${cellClass}">
+                  <span class="${chipClasses.join(' ')}" title="${escapeHtml(titleTip)}" onclick="startEditRecord('${escapeAttr(rec['單號'])}')">
+                    ${escapeHtml(rec['員工編號'])}
+                  </span>
+                </td>
+              `;
+            } else {
+              tbodyHtml += `<td class="${cellClass}"></td>`;
+            }
+          });
+
+          tbodyHtml += '</tr>';
+        }
+      });
+
+      document.getElementById('scheduleTbody').innerHTML = tbodyHtml;
+      renderScheduleNotes();
+    }
+
+    function renderScheduleNotes() {
+      const items = [];
+
+      // 1. 試算表「月表備註」分頁內容
+      state.notes.forEach(n => {
+        const code = String(n['員工編號'] || '').trim();
+        const txt = String(n['備註內容'] || '').trim();
+        if (code || txt) {
+          items.push(`<strong>${escapeHtml(code)}</strong> ${escapeHtml(txt)}`);
+        }
+      });
+
+      // 2. 自動彙整特例假別、有填寫特例事由或超休的休假紀錄
+      state.records.forEach(r => {
+        const specialTypes = ['期休', '旅遊出國', '生病證明', '店長特准假', '有事必休假'];
+        const isSpec = specialTypes.includes(r['假別']) || Boolean(r['特例事由']) || (r['是否超休'] === '是');
+        if (isSpec) {
+          const shortDate = r['休假日期'].slice(5).replace('-', '/');
+          const detailParts = [shortDate, r['假別']];
+          if (r['特例事由']) detailParts.push(r['特例事由']);
+          if (r['是否超休'] === '是') detailParts.push('超休');
+          items.push(`<strong>${escapeHtml(r['員工編號'])}</strong> ${escapeHtml(detailParts.join(' '))}`);
+        }
+      });
+
+      const box = document.getElementById('scheduleNotesBox');
+      box.innerHTML = items.length > 0
+        ? `<strong>備註：</strong>${items.join(' ｜ ')}`
+        : '<strong>備註：</strong>';
+    }
+
+    function renderRecordsList() {
+      const tbody = document.getElementById('recordsListTbody');
+      const isAdmin = state.user.role === '系統管理員';
+      const canEditWindow = isAdmin || (state.windowInfo && state.windowInfo.isStaffOpenWindow);
+
+      const visibleRecords = isAdmin
+        ? state.records
+        : state.records.filter(r => {
+            const allowed = [state.user.emp_code];
+            if (state.user.partner && state.user.partner.emp_code) {
+              allowed.push(state.user.partner.emp_code);
+            }
+            return allowed.includes(String(r['員工編號']));
+          });
+
+      if (visibleRecords.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:var(--muted);">目前尚無休假紀錄</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = visibleRecords.map(r => {
+        const extraInfo = [
+          r['特例事由'] ? `事由：${r['特例事由']}` : '',
+          r['已附證明'] === '是' ? '已附證明' : ''
+        ].filter(Boolean).join(' / ');
+
+        return `
+          <tr>
+            <td>${escapeHtml(r['休假日期'])}</td>
+            <td>${escapeHtml(r['上下期'])}</td>
+            <td><strong>${escapeHtml(r['員工編號'])}</strong></td>
+            <td>${escapeHtml(r['班別'])}</td>
+            <td>${escapeHtml(r['假別'])}</td>
+            <td>${r['是否超休'] === '是' ? '<span style="color:var(--danger);font-weight:700;">是</span>' : '否'}</td>
+            <td>${escapeHtml(extraInfo || '-')}</td>
+            <td>${escapeHtml(r['連動群組編號'] || '-')}</td>
+            <td>
+              <button type="button" style="padding:4px 8px;font-size:0.82rem;" ${canEditWindow ? '' : 'disabled'} onclick="startEditRecord('${escapeAttr(r['單號'])}')">修改</button>
+              <button type="button" class="danger" style="padding:4px 8px;font-size:0.82rem;" ${canEditWindow ? '' : 'disabled'} onclick="deleteRecord('${escapeAttr(r['單號'])}')">刪除</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function showAlert(msg, isOk) {
+      const el = document.getElementById('actionAlert');
+      el.textContent = msg;
+      el.className = `alert show ${isOk ? 'alert-ok' : 'alert-err'}`;
+    }
+
+    function hideAlert() {
+      const el = document.getElementById('actionAlert');
+      el.className = 'alert';
+      el.textContent = '';
+    }
+
+    function isYes(val) {
+      if (val === true) return true;
+      const s = String(val ?? '').trim().toLowerCase();
+      return s === '是' || s === 'true' || s === 'yes' || s === '1';
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return String(str ?? '').replace(/'/g, "\\'");
+    }
+  </script>
+</body>
+</html>
