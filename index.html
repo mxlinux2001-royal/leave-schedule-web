@@ -1022,53 +1022,71 @@
       }
     }
 
-    function startEditRecord(recordId) {
-      const rec = state.records.find(r => r['單號'] === recordId);
-      if (!rec) return;
+function updateProofLinkDisplay(proofUrl) {
+  const wrap = document.getElementById('proofLinkWrap');
+  const anchor = document.getElementById('proofLinkAnchor');
+  const url = String(proofUrl || '').trim();
 
-      switchTab('add');
-      document.getElementById('editingRecordId').value = rec['單號'];
-      document.getElementById('editingSyncGroupId').value = rec['連動群組編號'] || '';
-      document.getElementById('targetEmpSelect').value = rec['員工編號'];
-      document.getElementById('startDateInput').value = rec['休假日期'];
-      document.getElementById('endDateInput').value = rec['休假日期'];
-      document.getElementById('endDateGroup').classList.add('hidden');
-      document.getElementById('startDateLabel').textContent = '休假日期';
-      document.getElementById('leaveTypeSelect').value = rec['假別'];
-      document.getElementById('exceptionReasonInput').value = rec['特例事由'] || '';
-      document.getElementById('hasProofCheckbox').checked = (rec['已附證明'] === '是');
-      onProofCheckboxChange();
+  if (url) {
+    anchor.href = url;
+    wrap.classList.remove('hidden');
+  } else {
+    anchor.href = '#';
+    wrap.classList.add('hidden');
+  }
+}
 
-      document.getElementById('formModeTitle').textContent = `修改休假（單號：${rec['單號']}）`;
-      document.getElementById('submitLeaveBtn').textContent = '更新休假';
-      document.getElementById('cancelEditBtn').classList.remove('hidden');
-      document.getElementById('syncPartnerWrap').classList.add('hidden');
+function startEditRecord(recordId) {
+  const rec = state.records.find(r => r['單號'] === recordId);
+  if (!rec) return;
 
-      const syncWrap = document.getElementById('syncGroupActionWrap');
-      if (rec['連動群組編號']) {
-        syncWrap.classList.remove('hidden');
-        document.getElementById('syncGroupModifyCheckbox').checked = true;
-      } else {
-        syncWrap.classList.add('hidden');
-      }
-    }
+  switchTab('add');
+  document.getElementById('editingRecordId').value = rec['單號'];
+  document.getElementById('editingSyncGroupId').value = rec['連動群組編號'] || '';
+  document.getElementById('targetEmpSelect').value = rec['員工編號'];
+  document.getElementById('startDateInput').value = rec['休假日期'];
+  document.getElementById('endDateInput').value = rec['休假日期'];
+  document.getElementById('endDateGroup').classList.add('hidden');
+  document.getElementById('startDateLabel').textContent = '休假日期';
+  document.getElementById('leaveTypeSelect').value = rec['假別'];
+  document.getElementById('exceptionReasonInput').value = rec['特例事由'] || '';
+  document.getElementById('hasProofCheckbox').checked = (rec['已附證明'] === '是');
+  document.getElementById('proofFileInput').value = '';
+  onProofCheckboxChange();
+  updateProofLinkDisplay(rec['證明連結']);
 
-    function resetFormMode() {
-      document.getElementById('editingRecordId').value = '';
-      document.getElementById('editingSyncGroupId').value = '';
-      document.getElementById('endDateGroup').classList.remove('hidden');
-      document.getElementById('startDateLabel').textContent = '開始日期';
-      document.getElementById('exceptionReasonInput').value = '';
-      document.getElementById('hasProofCheckbox').checked = false;
-      document.getElementById('syncPartnerCheckbox').checked = false;
-      document.getElementById('formModeTitle').textContent = '新增休假';
-      document.getElementById('submitLeaveBtn').textContent = '儲存休假';
-      document.getElementById('cancelEditBtn').classList.add('hidden');
-      document.getElementById('syncGroupActionWrap').classList.add('hidden');
-      onProofCheckboxChange();
-      onTargetEmpChange();
-    }
+  document.getElementById('formModeTitle').textContent = `修改休假（單號：${rec['單號']}）`;
+  document.getElementById('submitLeaveBtn').textContent = '更新休假';
+  document.getElementById('cancelEditBtn').classList.remove('hidden');
+  document.getElementById('syncPartnerWrap').classList.add('hidden');
 
+  const syncWrap = document.getElementById('syncGroupActionWrap');
+  if (rec['連動群組編號']) {
+    syncWrap.classList.remove('hidden');
+    document.getElementById('syncGroupModifyCheckbox').checked = true;
+  } else {
+    syncWrap.classList.add('hidden');
+  }
+}
+
+function resetFormMode() {
+  document.getElementById('editingRecordId').value = '';
+  document.getElementById('editingSyncGroupId').value = '';
+  document.getElementById('endDateGroup').classList.remove('hidden');
+  document.getElementById('startDateLabel').textContent = '開始日期';
+  document.getElementById('exceptionReasonInput').value = '';
+  document.getElementById('hasProofCheckbox').checked = false;
+  document.getElementById('proofFileInput').value = '';
+  document.getElementById('syncPartnerCheckbox').checked = false;
+  document.getElementById('formModeTitle').textContent = '新增休假';
+  document.getElementById('submitLeaveBtn').textContent = '儲存休假';
+  document.getElementById('cancelEditBtn').classList.add('hidden');
+  document.getElementById('syncGroupActionWrap').classList.add('hidden');
+  updateProofLinkDisplay('');
+  onProofCheckboxChange();
+  onTargetEmpChange();
+}
+    
     async function deleteRecord(recordId) {
       const rec = state.records.find(r => r['單號'] === recordId);
       if (!rec) return;
