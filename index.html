@@ -979,6 +979,8 @@
             has_proof: hasProof,
             exception_reason: exceptionReason,
             sync_group: Boolean(syncGroupId && syncGroup)
+            // 新增：帶入新上傳的證明檔案物件（若未重新選檔則為 null）
+            proof_file: proofFileData
           });
           if (!res.ok) {
             showAlert(res.message, false);
