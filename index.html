@@ -413,11 +413,17 @@
             </div>
           </div>
 
-          <div id="proofUploadWrap" class="form-group hidden" style="margin-top:10px; max-width:380px;">
-            <label for="proofFileInput">上傳證明檔案（圖片或 PDF）</label>
-            <input type="file" id="proofFileInput" accept="image/*,.pdf" />
-          </div>
-
+<div id="proofUploadWrap" class="form-group hidden" style="margin-top:10px; max-width:420px;">
+  <label for="proofFileInput">上傳證明檔案（圖片或 PDF）</label>
+  <input type="file" id="proofFileInput" accept="image/*,.pdf" />
+  <div id="proofLinkWrap" class="hidden" style="margin-top:6px; font-size:0.9rem;">
+    已上傳證明：
+    <a id="proofLinkAnchor" href="#" target="_blank" rel="noopener noreferrer" style="color:var(--primary); font-weight:600; text-decoration:underline;">
+      開啟證明檔案
+    </a>
+  </div>
+</div>
+          
           <div id="syncGroupActionWrap" class="checkbox-line hidden" style="margin-top:8px; color:var(--primary);">
             <input type="checkbox" id="syncGroupModifyCheckbox" checked />
             <label for="syncGroupModifyCheckbox" style="color:var(--primary); margin:0;">
