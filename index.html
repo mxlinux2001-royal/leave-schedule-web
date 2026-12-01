@@ -1276,7 +1276,7 @@
 
       const box = document.getElementById('scheduleNotesBox');
       box.innerHTML = notesList.length > 0
-        ? `<strong>備註：</strong>${escapeHtml(notesList.join(' ／ '))}`
+        ? `<strong>備註：</strong>${escapeHtml(notesList.join(' - '))}`
         : '<strong>備註：</strong>';
     }
 
