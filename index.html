@@ -1517,13 +1517,17 @@ function buildWorkTimeRange_(startTimeRaw, hoursRaw) {
         `;
       }).join('');
 
+      function splitAndCleanSkills_(raw) {
+        return String(raw || '')
+          .split(/[,、，/／\s]+/)
+          .map(s => s.replace(/（[^）]*）|\([^)]*\)/g, '').trim())
+          .filter(Boolean);
+      }
+
       const skillTbody = document.getElementById('skillRefTbody');
       skillTbody.innerHTML = DISPLAY_SKILLS.map(skill => {
         const matched = activeMasters.filter(e => {
-          const list = String(e['服務項目'] || '')
-            .split(/[,、，]/)
-            .map(s => s.trim())
-            .filter(Boolean);
+          const list = splitAndCleanSkills_(e['服務項目']);
           return list.includes(skill);
         });
         const maleCodes = matched
@@ -1692,11 +1696,15 @@ function buildWorkTimeRange_(startTimeRaw, hoursRaw) {
       }
     }
 
-    function formatDisplayServiceItems(rawServices) {
-      const items = String(rawServices || '')
-        .split(',')
-        .map(s => s.trim())
+    function splitAndCleanSkills_(raw) {
+      return String(raw || '')
+        .split(/[,、，/／\s]+/)
+        .map(s => s.replace(/（[^）]*）|\([^)]*\)/g, '').trim())
         .filter(Boolean);
+    }
+
+    function formatDisplayServiceItems(rawServices) {
+      const items = splitAndCleanSkills_(rawServices);
       const filtered = items.filter(item => DISPLAY_SKILLS.includes(item));
       return filtered.length > 0 ? filtered.join('、') : '-';
     }
