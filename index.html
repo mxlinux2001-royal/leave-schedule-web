@@ -280,17 +280,77 @@
       background: #f1f5f9;
     }
 
+    /* 上班時間與職能對照表樣式 */
+    .ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      font-size: 0.9rem;
+      margin-bottom: 14px;
+    }
+
+    .ref-table th,
+    .ref-table td {
+      border: 1.5px solid #1e293b;
+      padding: 5px 8px;
+      vertical-align: middle;
+    }
+
+    .ref-table th {
+      background: #f8fafc;
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .ref-time-col {
+      width: 135px;
+      text-align: center;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .ref-skill-col {
+      width: 135px;
+      text-align: center;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
     .hidden { display: none !important; }
+
+    body.print-mode-schedule #printRefArea,
+    body.print-mode-schedule #printRefArea * {
+      display: none !important;
+    }
+
+    body.print-mode-ref #printScheduleArea,
+    body.print-mode-ref #printScheduleArea * {
+      display: none !important;
+    }
 
     @media print {
       body * {
         visibility: hidden !important;
       }
-      #printScheduleArea,
-      #printScheduleArea * {
+      body.print-mode-schedule #printScheduleArea,
+      body.print-mode-schedule #printScheduleArea * {
         visibility: visible !important;
       }
-      #printScheduleArea {
+      body.print-mode-schedule #printScheduleArea {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+      body.print-mode-ref #printRefArea,
+      body.print-mode-ref #printRefArea * {
+        visibility: visible !important;
+      }
+      body.print-mode-ref #printRefArea {
         position: absolute;
         left: 0;
         top: 0;
@@ -390,6 +450,14 @@
               <select id="leaveTypeSelect" onchange="onLeaveTypeChange()"></select>
             </div>
 
+            <div id="editOverQuotaGroup" class="form-group hidden">
+              <label for="editOverQuotaSelect">超休（僅系統管理員可修改）</label>
+              <select id="editOverQuotaSelect">
+                <option value="否">否</option>
+                <option value="是">是</option>
+              </select>
+            </div>
+
             <div class="form-group">
               <label for="exceptionReasonInput">事由（選填）</label>
               <input type="text" id="exceptionReasonInput" placeholder="請輸入事由" />
@@ -407,9 +475,7 @@
             </div>
           </div>
 
-          <div id="overQuotaHint" class="hidden" style="margin-top:8px; font-size:0.88rem; color:var(--accent); font-weight:600;">
-            ※ 假別為「店長特准」，系統將自動設定「是否超休：否」。
-          </div>
+          <div id="overQuotaHint" class="hidden" style="margin-top:8px; font-size:0.88rem; color:var(--primary); font-weight:600;"></div>
 
           <div id="proofUploadWrap" class="form-group hidden" style="margin-top:10px; max-width:420px;">
             <label for="proofFileInput">上傳證明檔案（圖片或 PDF）</label>
@@ -438,10 +504,10 @@
         <div id="personalQuotaSummary" class="quota-summary"></div>
       </div>
 
-      <!-- 分頁 2：專業師傅休假表 -->
+      <!-- 分頁 2：專業師傅休假表與職能對照表 -->
       <div id="tab-sheet" class="card hidden">
-        <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
-          <h2 style="margin:0; font-size:1.05rem;">專業師傅休假表</h2>
+        <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+          <h2 style="margin:0; font-size:1.05rem;">專業師傅休假表與職能對照表</h2>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <label for="jobFilterSelect" style="margin:0;">職務別：</label>
             <select id="jobFilterSelect" onchange="renderScheduleTable(document.getElementById('yearMonthSelect').value)">
@@ -450,7 +516,8 @@
               <option value="清潔">清潔</option>
               <option value="學員">學員</option>
             </select>
-            <button type="button" class="secondary" onclick="window.print()">列印休假表</button>
+            <button type="button" class="secondary" onclick="printSection('schedule')">列印休假表</button>
+            <button type="button" onclick="printSection('ref')">列印上班與職能表</button>
           </div>
         </div>
 
@@ -462,6 +529,30 @@
             </table>
             <div class="notes-box" id="scheduleNotesBox"></div>
           </div>
+        </div>
+
+        <div id="printRefArea" style="margin-top:18px;">
+          <table class="ref-table" id="shiftWorkRefTable">
+            <thead>
+              <tr>
+                <th class="ref-time-col">上班</th>
+                <th>男師傅</th>
+                <th>女師傅</th>
+              </tr>
+            </thead>
+            <tbody id="shiftWorkRefTbody"></tbody>
+          </table>
+
+          <table class="ref-table" id="skillRefTable">
+            <thead>
+              <tr>
+                <th class="ref-skill-col">師傅職能</th>
+                <th>男師傅</th>
+                <th>女師傅</th>
+              </tr>
+            </thead>
+            <tbody id="skillRefTbody"></tbody>
+          </table>
         </div>
       </div>
 
@@ -530,15 +621,15 @@
             </div>
             <div class="form-group">
               <label for="empWorkTimeInput">上班時間</label>
-              <input type="text" id="empWorkTimeInput" placeholder="例如：10:00" />
+              <input type="text" id="empWorkTimeInput" placeholder="例如：10:00~17:00" />
             </div>
             <div class="form-group">
               <label for="empWorkHoursInput">上班時數</label>
-              <input type="number" step="0.5" id="empWorkHoursInput" placeholder="例如：8" />
+              <input type="number" step="0.5" id="empWorkHoursInput" placeholder="例如：7" />
             </div>
             <div class="form-group">
               <label for="empGenderSelect">性別</label>
-              <select id="empGenderSelect">
+              <select id="empGenderSelect" onchange="syncServiceGenderConstraint()">
                 <option value="">請選擇</option>
                 <option value="男">男</option>
                 <option value="女">女</option>
@@ -572,7 +663,7 @@
           </div>
 
           <div class="form-group" style="margin-top:10px;">
-            <label>服務項目（可複選）</label>
+            <label>服務項目（可複選；老點油壓限男師、老點腳底限女師）</label>
             <div id="serviceCheckboxGroup" class="service-grid"></div>
           </div>
 
@@ -586,13 +677,9 @@
             <thead>
               <tr>
                 <th>編號</th>
-                <th>姓名</th>
-                <th>班別</th>
-                <th>職務</th>
                 <th>上班時間/時數</th>
-                <th>性別/電話</th>
+                <th>性別</th>
                 <th>服務項目</th>
-                <th>緊急聯絡人</th>
                 <th>操作</th>
               </tr>
             </thead>
@@ -609,15 +696,36 @@
     };
 
     const WEEKDAY_CH = ['日', '一', '二', '三', '四', '五', '六'];
-    const SERVICE_ITEMS = ['腳底', '指壓', '油壓', '刮痧拔罐', '修腳', '掏耳朵', '經膜刀', '按孕婦'];
+    const SERVICE_ITEMS = [
+      '腳底', '指壓', '油壓', '刮痧', '拔罐', '修腳',
+      '掏耳朵', '經膜刀', '孕婦腳底', '孕婦身體', '老點油壓', '老點腳底'
+    ];
+    const DISPLAY_SKILLS = ['孕婦腳底', '孕婦身體', '刮痧', '拔罐', '老點油壓', '老點腳底'];
+    const WORK_TIME_SLOTS = [
+      '10:00~17:00',
+      '10:00~18:00',
+      '10:00~20:00',
+      '10:00~22:00',
+      '12:00~19:00',
+      '12:00~22:00',
+      '12:00~23:00',
+      '12:00~24:00',
+      '14:00~24:00',
+      '14:00~02:00',
+      '16:00~02:00',
+      '16:00~04:00',
+      '18:00~04:00',
+      '18:00~06:00',
+      '20:00~06:00'
+    ];
 
     const DEFAULT_RULES = [
       { 假別: '自排假', 上期天數上限: 3, 下期天數上限: 3, 需要證明: '否', 可忽略名額上限: '否', 可忽略期別上限: '否', 員工可自行排假: '是' },
       { 假別: '病事假', 上期天數上限: 1, 下期天數上限: 1, 需要證明: '否', 可忽略名額上限: '否', 可忽略期別上限: '否', 員工可自行排假: '是' },
       { 假別: '待審核', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '是' },
-      { 假別: '期休', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '否', 可忽略期別上限: '是', 員工可自行排假: '是' },
+      { 假別: '期休', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '是' },
       { 假別: '旅遊出國', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '是' },
-      { 假別: '店長特准', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '是' }
+      { 假別: '店長特准', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '否' }
     ];
 
     const state = {
@@ -642,12 +750,41 @@
 
     function renderServiceCheckboxes() {
       const box = document.getElementById('serviceCheckboxGroup');
-      box.innerHTML = SERVICE_ITEMS.map(item => `
-        <label class="checkbox-line" style="padding:0; font-weight:500;">
-          <input type="checkbox" name="serviceItem" value="${escapeHtml(item)}" />
-          <span>${escapeHtml(item)}</span>
-        </label>
-      `).join('');
+      box.innerHTML = SERVICE_ITEMS.map(item => {
+        const suffix = item === '老點油壓' ? '（男師）' : (item === '老點腳底' ? '（女師）' : '');
+        return `
+          <label class="checkbox-line" style="padding:0; font-weight:500;">
+            <input type="checkbox" name="serviceItem" value="${escapeHtml(item)}" onchange="syncServiceGenderConstraint()" />
+            <span>${escapeHtml(item + suffix)}</span>
+          </label>
+        `;
+      }).join('');
+    }
+
+    function syncServiceGenderConstraint() {
+      const gender = document.getElementById('empGenderSelect').value;
+      const oldOilCb = document.querySelector('#serviceCheckboxGroup input[value="老點油壓"]');
+      const oldFootCb = document.querySelector('#serviceCheckboxGroup input[value="老點腳底"]');
+
+      if (oldOilCb) {
+        const allowMaleOnly = (gender === '男' || gender === '');
+        oldOilCb.disabled = !allowMaleOnly;
+        if (!allowMaleOnly) oldOilCb.checked = false;
+      }
+      if (oldFootCb) {
+        const allowFemaleOnly = (gender === '女' || gender === '');
+        oldFootCb.disabled = !allowFemaleOnly;
+        if (!allowFemaleOnly) oldFootCb.checked = false;
+      }
+    }
+
+    function printSection(mode) {
+      document.body.classList.remove('print-mode-schedule', 'print-mode-ref');
+      document.body.classList.add(mode === 'ref' ? 'print-mode-ref' : 'print-mode-schedule');
+      window.print();
+      setTimeout(() => {
+        document.body.classList.remove('print-mode-schedule', 'print-mode-ref');
+      }, 300);
     }
 
     async function callBackend(action, payload = {}) {
@@ -760,6 +897,19 @@
       } else {
         hideAlert();
       }
+      applyOverQuotaFieldAccess();
+    }
+
+    function applyOverQuotaFieldAccess() {
+      const isEditing = Boolean(document.getElementById('editingRecordId').value);
+      const isAdmin = state.user && state.user.role === '系統管理員';
+      const groupEl = document.getElementById('editOverQuotaGroup');
+      const selectEl = document.getElementById('editOverQuotaSelect');
+
+      groupEl.classList.toggle('hidden', !isEditing);
+      if (isEditing) {
+        selectEl.disabled = !isAdmin;
+      }
     }
 
     async function loadScheduleData() {
@@ -801,6 +951,7 @@
         populateEmployeeSelect();
         populateRuleSelect();
         renderScheduleTable(yearMonth);
+        renderReferenceTables();
         renderPersonalSummary(yearMonth);
         renderRecordsList();
       } catch (err) {
@@ -917,7 +1068,22 @@
       if (rule && isYes(rule['需要證明'])) {
         document.getElementById('hasProofCheckbox').checked = true;
       }
-      document.getElementById('overQuotaHint').classList.toggle('hidden', typeName !== '店長特准');
+
+      const hintEl = document.getElementById('overQuotaHint');
+      const editOverSelect = document.getElementById('editOverQuotaSelect');
+      if (typeName === '待審核') {
+        hintEl.textContent = '※ 假別為「待審核」，系統將自動設定「是否超休：是」。';
+        hintEl.classList.remove('hidden');
+        editOverSelect.value = '是';
+      } else if (typeName === '旅遊出國' || typeName === '期休' || typeName === '店長特准') {
+        hintEl.textContent = `※ 假別為「${typeName}」，系統將自動設定「是否超休：否」。`;
+        hintEl.classList.remove('hidden');
+        editOverSelect.value = '否';
+      } else {
+        hintEl.textContent = '';
+        hintEl.classList.add('hidden');
+      }
+
       onProofCheckboxChange();
     }
 
@@ -987,6 +1153,7 @@
       const hasProof = document.getElementById('hasProofCheckbox').checked ? '是' : '否';
       const syncPartner = document.getElementById('syncPartnerCheckbox').checked;
       const syncGroup = document.getElementById('syncGroupModifyCheckbox').checked;
+      const editOverQuota = document.getElementById('editOverQuotaSelect').value;
 
       let proofFileData = null;
       const fileInput = document.getElementById('proofFileInput');
@@ -996,7 +1163,7 @@
 
       try {
         if (editingId) {
-          const res = await callBackend('updateLeave', {
+          const payload = {
             token: state.token,
             record_id: editingId,
             leave_date: startDate,
@@ -1005,7 +1172,12 @@
             exception_reason: exceptionReason,
             proof_file: proofFileData,
             sync_group: Boolean(syncGroupId && syncGroup)
-          });
+          };
+          if (state.user.role === '系統管理員') {
+            payload.is_over_quota = editOverQuota;
+          }
+
+          const res = await callBackend('updateLeave', payload);
           if (!res.ok) {
             showAlert(res.message, false);
             return;
@@ -1060,13 +1232,26 @@
       document.getElementById('endDateInput').value = rec['休假日期'];
       document.getElementById('endDateGroup').classList.add('hidden');
       document.getElementById('startDateLabel').textContent = '休假日期';
-      document.getElementById('leaveTypeSelect').value = rec['假別'];
+
+      const leaveSelect = document.getElementById('leaveTypeSelect');
+      if (![...leaveSelect.options].some(o => o.value === rec['假別'])) {
+        const opt = document.createElement('option');
+        opt.value = rec['假別'];
+        opt.textContent = rec['假別'];
+        leaveSelect.appendChild(opt);
+      }
+      leaveSelect.value = rec['假別'];
+
+      document.getElementById('editOverQuotaSelect').value = (rec['假別'] === '店長特准')
+        ? '否'
+        : (rec['假別'] === '待審核' ? '是' : (rec['是否超休'] === '是' ? '是' : '否'));
+
       document.getElementById('exceptionReasonInput').value = rec['特例事由'] || '';
       document.getElementById('hasProofCheckbox').checked = (rec['已附證明'] === '是');
       document.getElementById('proofFileInput').value = '';
-      document.getElementById('overQuotaHint').classList.toggle('hidden', rec['假別'] !== '店長特准');
-      onProofCheckboxChange();
+      onLeaveTypeChange();
       updateProofLinkDisplay(rec['證明連結']);
+      applyOverQuotaFieldAccess();
 
       document.getElementById('formModeTitle').textContent = `修改休假（單號：${rec['單號']}）`;
       document.getElementById('submitLeaveBtn').textContent = '更新休假';
@@ -1087,6 +1272,7 @@
       document.getElementById('editingSyncGroupId').value = '';
       document.getElementById('endDateGroup').classList.remove('hidden');
       document.getElementById('startDateLabel').textContent = '開始日期';
+      document.getElementById('editOverQuotaSelect').value = '否';
       document.getElementById('exceptionReasonInput').value = '';
       document.getElementById('hasProofCheckbox').checked = false;
       document.getElementById('proofFileInput').value = '';
@@ -1096,6 +1282,7 @@
       document.getElementById('submitLeaveBtn').textContent = '儲存休假';
       document.getElementById('cancelEditBtn').classList.add('hidden');
       document.getElementById('syncGroupActionWrap').classList.add('hidden');
+      applyOverQuotaFieldAccess();
       updateProofLinkDisplay('');
       onProofCheckboxChange();
       onTargetEmpChange();
@@ -1218,7 +1405,8 @@
 
           dayColumnsData.forEach(col => {
             const rec = col.list[rIdx];
-            const isOver = rec && rec['假別'] !== '店長特准' && (rIdx >= col.limit || rec['是否超休'] === '是');
+            const isOver = rec && rec['假別'] !== '店長特准' && rec['假別'] !== '旅遊出國' && rec['假別'] !== '期休' &&
+              (rec['假別'] === '待審核' || rIdx >= col.limit || rec['是否超休'] === '是');
             const cellClass = col.isWeekend ? 'weekend-col' : '';
 
             if (rec) {
@@ -1241,6 +1429,46 @@
 
       document.getElementById('scheduleTbody').innerHTML = tbodyHtml;
       renderScheduleNotes(selectedJob, jobRecords);
+    }
+
+    function renderReferenceTables() {
+      const pool = (state.fullEmployees && state.fullEmployees.length > 0) ? state.fullEmployees : state.employees;
+      const activeMasters = pool
+        .filter(e => String(e['職務'] || '師傅').trim() === '師傅' && (!e['在職狀態'] || isYes(e['在職狀態'])))
+        .sort((a, b) => String(a['員工編號']).localeCompare(String(b['員工編號']), undefined, { numeric: true }));
+
+      const workTbody = document.getElementById('shiftWorkRefTbody');
+      workTbody.innerHTML = WORK_TIME_SLOTS.map(slot => {
+        const matched = activeMasters.filter(e => String(e['上班時間'] || '').trim() === slot);
+        const maleCodes = matched.filter(e => String(e['性別'] || '').trim() === '男').map(e => String(e['員工編號']).trim());
+        const femaleCodes = matched.filter(e => String(e['性別'] || '').trim() === '女').map(e => String(e['員工編號']).trim());
+
+        return `
+          <tr>
+            <td class="ref-time-col">${escapeHtml(slot)}</td>
+            <td>${escapeHtml(maleCodes.join('、'))}</td>
+            <td>${escapeHtml(femaleCodes.join('、'))}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const skillTbody = document.getElementById('skillRefTbody');
+      skillTbody.innerHTML = DISPLAY_SKILLS.map(skill => {
+        const matched = activeMasters.filter(e => {
+          const list = String(e['服務項目'] || '').split(',').map(s => s.trim());
+          return list.includes(skill);
+        });
+        const maleCodes = matched.filter(e => String(e['性別'] || '').trim() === '男').map(e => String(e['員工編號']).trim());
+        const femaleCodes = matched.filter(e => String(e['性別'] || '').trim() === '女').map(e => String(e['員工編號']).trim());
+
+        return `
+          <tr>
+            <td class="ref-skill-col">${escapeHtml(skill)}</td>
+            <td>${escapeHtml(maleCodes.join('、'))}</td>
+            <td>${escapeHtml(femaleCodes.join('、'))}</td>
+          </tr>
+        `;
+      }).join('');
     }
 
     function renderScheduleNotes(selectedJob, jobRecords) {
@@ -1349,9 +1577,11 @@
 
       tbody.innerHTML = visibleRecords.map(r => {
         const md = String(r['休假日期'] || '').slice(5).replace('-', '/');
-        const overText = (r['假別'] === '店長特准')
+        const overText = (r['假別'] === '店長特准' || r['假別'] === '旅遊出國' || r['假別'] === '期休')
           ? '否'
-          : (r['是否超休'] === '是' ? '<span style="color:var(--danger);font-weight:700;">是</span>' : '否');
+          : ((r['假別'] === '待審核' || r['是否超休'] === '是')
+              ? '<span style="color:var(--danger);font-weight:700;">是</span>'
+              : '否');
         return `
           <tr>
             <td>${escapeHtml(md)}</td>
@@ -1379,6 +1609,7 @@
           String(a['員工編號']).localeCompare(String(b['員工編號']), undefined, { numeric: true })
         );
         renderEmployeeTable();
+        renderReferenceTables();
 
         const selfEmp = state.fullEmployees.find(e => String(e['員工編號']) === String(state.user.emp_code));
         if (selfEmp) {
@@ -1389,31 +1620,36 @@
       }
     }
 
+    function formatDisplayServiceItems(rawServices) {
+      const items = String(rawServices || '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+      const filtered = items.filter(item => DISPLAY_SKILLS.includes(item));
+      return filtered.length > 0 ? filtered.join('、') : '-';
+    }
+
     function renderEmployeeTable() {
       const tbody = document.getElementById('empListTbody');
       const isAdmin = state.user.role === '系統管理員';
 
       if (!state.fullEmployees.length) {
-        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:var(--muted);">無可顯示的員工資料</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--muted);">無可顯示的員工資料</td></tr>';
         return;
       }
 
       tbody.innerHTML = state.fullEmployees.map(e => {
         const canEditThis = isAdmin || String(e['員工編號']) === String(state.user.emp_code);
         const workInfo = [e['上班時間'], e['上班時數'] ? `${e['上班時數']}h` : ''].filter(Boolean).join(' / ');
-        const genderPhone = [e['性別'], e['電話']].filter(Boolean).join(' / ');
-        const emergency = [e['緊急聯絡人'], e['聯絡人電話']].filter(Boolean).join(' ');
+        const genderText = e['性別'] || '-';
+        const skillText = formatDisplayServiceItems(e['服務項目']);
 
         return `
           <tr>
             <td><strong>${escapeHtml(e['員工編號'])}</strong></td>
-            <td>${escapeHtml(e['姓名'])}</td>
-            <td>${escapeHtml(e['班別'])}</td>
-            <td>${escapeHtml(e['職務'] || '-')}</td>
             <td>${escapeHtml(workInfo || '-')}</td>
-            <td>${escapeHtml(genderPhone || '-')}</td>
-            <td>${escapeHtml(e['服務項目'] || '-')}</td>
-            <td>${escapeHtml(emergency || '-')}</td>
+            <td>${escapeHtml(genderText)}</td>
+            <td>${escapeHtml(skillText)}</td>
             <td>
               <button type="button" style="padding:4px 8px;font-size:0.82rem;" ${canEditThis ? '' : 'disabled'} onclick="editEmployee('${escapeAttr(e['員工編號'])}')">修改</button>
             </td>
@@ -1442,6 +1678,7 @@
       document.getElementById('empEmergencyPhoneInput').value = '';
       document.getElementById('empPasswordInput').value = '';
       setSelectedServices([]);
+      syncServiceGenderConstraint();
     }
 
     function editEmployee(empCode) {
@@ -1474,6 +1711,7 @@
         .map(s => s.trim())
         .filter(Boolean);
       setSelectedServices(svcList);
+      syncServiceGenderConstraint();
     }
 
     function getSelectedServices() {
