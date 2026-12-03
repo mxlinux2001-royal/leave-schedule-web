@@ -784,24 +784,6 @@
     ];
     const DISPLAY_SKILLS = ['腳底', '孕婦腳底', '孕婦身體', '刮痧', '拔罐', '老點油壓', '老點腳底'];
     const PROOF_LEAVE_TYPES = ['待審核', '旅遊出國', '店長特准'];
-    const WORK_TIME_SLOTS = [
-      '10:00~17:00',
-      '10:00~18:00',
-      '10:00~20:00',
-      '10:00~22:00',
-      '12:00~19:00',
-      '12:00~20:00',
-      '12:00~22:00',
-      '12:00~23:00',
-      '12:00~24:00',
-      '14:00~24:00',
-      '14:00~02:00',
-      '16:00~02:00',
-      '16:00~04:00',
-      '18:00~04:00',
-      '18:00~06:00',
-      '20:00~06:00'
-    ];
 
     const DEFAULT_RULES = [
       { 假別: '自排假', 上期天數上限: 3, 下期天數上限: 3, 需要證明: '否', 可忽略名額上限: '否', 可忽略期別上限: '否', 員工可自行排假: '是' },
@@ -918,13 +900,42 @@
       const badge = document.getElementById('windowBadge');
       const text = document.getElementById('windowStatusText');
       text.textContent = `${info.description}（系統日期：${info.today}）`;
-      if (info.isStaffOpenWindow) {
+      if (info.debugMode) {
+        badge.textContent = '測試模式：隨時開放';
+        badge.className = 'badge badge-open';
+      } else if (info.isStaffOpenWindow) {
         badge.textContent = '23~28日 開放排假中';
         badge.className = 'badge badge-open';
       } else {
         badge.textContent = '非23~28日 管理員鎖定中';
         badge.className = 'badge badge-locked';
       }
+    }
+
+    function canStaffEditSelfProfile() {
+      return Boolean(state.windowInfo && state.windowInfo.canStaffEditSelfProfile);
+    }
+
+    function canShowEmployeeForm() {
+      if (!state.user) return false;
+      if (state.user.role === '系統管理員') return true;
+      return canStaffEditSelfProfile();
+    }
+
+    function canEditEmployeeRow(empCode) {
+      if (!state.user) return false;
+      if (state.user.role === '系統管理員') return true;
+      return canStaffEditSelfProfile() && String(empCode) === String(state.user.emp_code);
+    }
+
+    function applyEmployeeTabPermissionUI() {
+      if (!state.user) return;
+      const isAdmin = state.user.role === '系統管理員';
+      const showForm = canShowEmployeeForm();
+
+      document.getElementById('newEmpBtn').classList.toggle('hidden', !isAdmin);
+      document.getElementById('empForm').classList.toggle('hidden', !showForm);
+      document.getElementById('empActionTh').classList.toggle('hidden', !showForm);
     }
 
     function switchTab(tabName) {
@@ -958,15 +969,11 @@
         document.getElementById('mainWorkspace').classList.remove('hidden');
         document.getElementById('logoutBtn').classList.remove('hidden');
 
-        const isAdmin = state.user.role === '系統管理員';
         const roleBadge = document.getElementById('roleBadge');
         roleBadge.textContent = state.user.role;
         roleBadge.classList.remove('hidden');
 
-        // 一般員工任何時間皆不能修改員工資料
-        document.getElementById('newEmpBtn').classList.toggle('hidden', !isAdmin);
-        document.getElementById('empForm').classList.toggle('hidden', !isAdmin);
-        document.getElementById('empActionTh').classList.toggle('hidden', !isAdmin);
+        applyEmployeeTabPermissionUI();
 
         const partnerText = state.user.partner
           ? `｜伴侶：${state.user.partner.emp_code} ${state.user.partner.name}`
@@ -1040,6 +1047,8 @@
           return;
         }
         applyWindowInfo(res.windowInfo);
+        applyEmployeeTabPermissionUI();
+
         state.employees = (res.employees || []).sort((a, b) =>
           String(a.員工編號).localeCompare(String(b.員工編號), undefined, { numeric: true })
         );
@@ -1266,7 +1275,6 @@
       const empCode = document.getElementById('targetEmpSelect').value;
       const startDate = document.getElementById('startDateInput').value;
       const leaveType = document.getElementById('leaveTypeSelect').value;
-      // 假別=期休，不管結束日期，只新增一筆
       const endDate = (leaveType === '期休') ? startDate : (document.getElementById('endDateInput').value || startDate);
       const exceptionReason = document.getElementById('exceptionReasonInput').value.trim();
       const showProof = PROOF_LEAVE_TYPES.includes(leaveType);
@@ -1499,7 +1507,6 @@
       ];
 
       const jobRecords = state.records.filter(r => getEmployeeJob(r['員工編號']) === selectedJob);
-      // 休假表日期格內不顯示「期休」師傅編號，只在備註顯示
       const gridRecords = jobRecords.filter(r => String(r['假別']).trim() !== '期休');
       let tbodyHtml = '';
 
@@ -1584,11 +1591,16 @@
       }
 
       const totalStartMinutes = startHour * 60 + startMin;
-      const totalEndMinutes = (totalStartMinutes + Math.round(hrs * 60)) % (24 * 60);
-      const endHour = Math.floor(totalEndMinutes / 60);
-      const endMin = totalEndMinutes % 60;
-
+      const rawEndMinutes = totalStartMinutes + Math.round(hrs * 60);
       const fmt = (h, m) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+
+      if (rawEndMinutes === 24 * 60 && totalStartMinutes > 0) {
+        return `${fmt(startHour, startMin)}~24:00`;
+      }
+
+      const modEnd = rawEndMinutes % (24 * 60);
+      const endHour = Math.floor(modEnd / 60);
+      const endMin = modEnd % 60;
       return `${fmt(startHour, startMin)}~${fmt(endHour, endMin)}`;
     }
 
@@ -1598,14 +1610,30 @@
         .replace(/\s+/g, '')
         .trim();
 
-      const match = cleaned.match(/(\d{1,2}:\d{2})~(\d{1,2}:\d{2})/);
+      const match = cleaned.match(/^(\d{1,2}:\d{2})~(\d{1,2}:\d{2})$/);
       if (!match) return cleaned;
 
       const padTime = t => {
         const [hh, mm] = t.split(':');
         return `${String(Number(hh)).padStart(2, '0')}:${mm}`;
       };
-      return `${padTime(match[1])}~${padTime(match[2])}`;
+      const startPart = padTime(match[1]);
+      let endPart = padTime(match[2]);
+      if (endPart === '00:00' && startPart !== '00:00') {
+        endPart = '24:00';
+      }
+      return `${startPart}~${endPart}`;
+    }
+
+    function parseTimeSlotSortKey_(slot) {
+      const m = String(slot || '').match(/^(\d{1,2}):(\d{2})~(\d{1,2}):(\d{2})$/);
+      if (!m) {
+        return { isRange: 1, start: 99999, end: 99999, text: String(slot || '') };
+      }
+      const start = Number(m[1]) * 60 + Number(m[2]);
+      let end = Number(m[3]) * 60 + Number(m[4]);
+      if (end <= start) end += 24 * 60;
+      return { isRange: 0, start, end, text: String(slot) };
     }
 
     function splitAndCleanSkills_(raw) {
@@ -1633,29 +1661,40 @@
         }))
         .sort((a, b) => String(a['員工編號']).localeCompare(String(b['員工編號']), undefined, { numeric: true }));
 
-      const normalizedSlots = WORK_TIME_SLOTS.map(s => ({
-        label: s,
-        norm: normalizeWorkTimeSlot_(s)
-      }));
+      // 動態從在職師傅資料彙整並排序所有上班時段
+      const dynamicSlots = Array.from(
+        new Set(activeMasters.map(e => e.computedRange).filter(Boolean))
+      ).sort((a, b) => {
+        const ka = parseTimeSlotSortKey_(a);
+        const kb = parseTimeSlotSortKey_(b);
+        if (ka.isRange !== kb.isRange) return ka.isRange - kb.isRange;
+        if (ka.start !== kb.start) return ka.start - kb.start;
+        if (ka.end !== kb.end) return ka.end - kb.end;
+        return ka.text.localeCompare(kb.text);
+      });
 
       const workTbody = document.getElementById('shiftWorkRefTbody');
-      workTbody.innerHTML = normalizedSlots.map(slotObj => {
-        const matched = activeMasters.filter(e => e.computedRange === slotObj.norm);
-        const maleCodes = matched
-          .filter(e => String(e['性別'] || '').trim() === '男')
-          .map(e => String(e['員工編號']).trim());
-        const femaleCodes = matched
-          .filter(e => String(e['性別'] || '').trim() === '女')
-          .map(e => String(e['員工編號']).trim());
+      if (dynamicSlots.length === 0) {
+        workTbody.innerHTML = '<tr><td colspan="3" style="text-align:center; color:var(--muted);">尚無師傅上班時段資料</td></tr>';
+      } else {
+        workTbody.innerHTML = dynamicSlots.map(slot => {
+          const matched = activeMasters.filter(e => e.computedRange === slot);
+          const maleCodes = matched
+            .filter(e => String(e['性別'] || '').trim() === '男')
+            .map(e => String(e['員工編號']).trim());
+          const femaleCodes = matched
+            .filter(e => String(e['性別'] || '').trim() === '女')
+            .map(e => String(e['員工編號']).trim());
 
-        return `
-          <tr>
-            <td class="ref-time-col">${escapeHtml(slotObj.label)}</td>
-            <td>${escapeHtml(maleCodes.join('、'))}</td>
-            <td class="female-code-cell">${escapeHtml(femaleCodes.join('、'))}</td>
-          </tr>
-        `;
-      }).join('');
+          return `
+            <tr>
+              <td class="ref-time-col">${escapeHtml(slot)}</td>
+              <td>${escapeHtml(maleCodes.join('、'))}</td>
+              <td class="female-code-cell">${escapeHtml(femaleCodes.join('、'))}</td>
+            </tr>
+          `;
+        }).join('');
+      }
 
       const skillTbody = document.getElementById('skillRefTbody');
       skillTbody.innerHTML = DISPLAY_SKILLS.map(skill => {
@@ -1832,8 +1871,14 @@
         state.fullEmployees = (res.employees || []).sort((a, b) =>
           String(a['員工編號']).localeCompare(String(b['員工編號']), undefined, { numeric: true })
         );
+        applyEmployeeTabPermissionUI();
         renderEmployeeTable();
         renderReferenceTables();
+
+        // 若為測試模式且一般員工可編輯自己資料，自動載入自己的資料進表單（不捲動）
+        if (state.user && state.user.role !== '系統管理員' && canStaffEditSelfProfile()) {
+          editEmployee(state.user.emp_code, false);
+        }
       } catch (err) {
         showAlert(err.message, false);
       }
@@ -1846,7 +1891,7 @@
 
     function renderEmployeeTable() {
       const tbody = document.getElementById('empListTbody');
-      const isAdmin = state.user && state.user.role === '系統管理員';
+      const showActionCol = canShowEmployeeForm();
       const selectedJob = document.getElementById('empJobFilterSelect').value || '師傅';
       const filterType = document.getElementById('empFilterTypeSelect').value || '全部';
 
@@ -1883,7 +1928,7 @@
       }
 
       if (!list.length) {
-        const colSpan = isAdmin ? 5 : 4;
+        const colSpan = showActionCol ? 5 : 4;
         tbody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align:center; color:var(--muted);">無符合條件的員工資料</td></tr>`;
         return;
       }
@@ -1892,6 +1937,14 @@
         const workInfo = [e['上班時間'], e['上班時數'] ? `${e['上班時數']}h` : ''].filter(Boolean).join(' / ');
         const genderText = e['性別'] || '-';
         const skillText = formatDisplayServiceItems(e['服務項目']);
+        const canEditRow = canEditEmployeeRow(e['員工編號']);
+
+        let actionCell = '';
+        if (showActionCol) {
+          actionCell = canEditRow
+            ? `<td><button type="button" style="padding:4px 8px;font-size:0.82rem;" onclick="editEmployee('${escapeAttr(e['員工編號'])}', true)">修改</button></td>`
+            : `<td style="color:var(--muted);">-</td>`;
+        }
 
         return `
           <tr>
@@ -1899,7 +1952,7 @@
             <td>${escapeHtml(workInfo || '-')}</td>
             <td>${escapeHtml(genderText)}</td>
             <td>${escapeHtml(skillText)}</td>
-            ${isAdmin ? `<td><button type="button" style="padding:4px 8px;font-size:0.82rem;" onclick="editEmployee('${escapeAttr(e['員工編號'])}')">修改</button></td>` : ''}
+            ${actionCell}
           </tr>
         `;
       }).join('');
@@ -1931,10 +1984,12 @@
       document.getElementById('empForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-    function editEmployee(empCode) {
-      if (!state.user || state.user.role !== '系統管理員') return;
+    function editEmployee(empCode, shouldScroll = true) {
+      if (!canEditEmployeeRow(empCode)) return;
       const emp = state.fullEmployees.find(e => String(e['員工編號']) === String(empCode));
       if (!emp) return;
+
+      const isAdmin = state.user.role === '系統管理員';
 
       document.getElementById('empIsEditing').value = '1';
       document.getElementById('empFormTitle').textContent = `修改員工資料（編號：${emp['員工編號']}）`;
@@ -1943,10 +1998,10 @@
       document.getElementById('empNameInput').value = emp['姓名'] || '';
       document.getElementById('empShiftSelect').value = emp['班別'] || '早班';
       document.getElementById('empRoleSelect').value = emp['權限角色'] || '一般員工';
-      document.getElementById('empRoleSelect').disabled = false;
+      document.getElementById('empRoleSelect').disabled = !isAdmin;
       document.getElementById('empPartnerInput').value = emp['伴侶員工編號'] || '';
       document.getElementById('empActiveSelect').value = emp['在職狀態'] || '是';
-      document.getElementById('empActiveSelect').disabled = false;
+      document.getElementById('empActiveSelect').disabled = !isAdmin;
       document.getElementById('empWorkTimeInput').value = emp['上班時間'] || '';
       document.getElementById('empWorkHoursInput').value = emp['上班時數'] || '';
       document.getElementById('empGenderSelect').value = emp['性別'] || '';
@@ -1960,9 +2015,9 @@
       setSelectedServices(svcList);
       syncServiceGenderConstraint();
 
-      // 按下修改時畫面移動到「修改員工資料」輸入位置
-      const formEl = document.getElementById('empForm');
-      formEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (shouldScroll) {
+        document.getElementById('empForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     }
 
     function getSelectedServices() {
@@ -1977,14 +2032,18 @@
 
     async function submitEmployeeForm(e) {
       e.preventDefault();
-      if (!state.user || state.user.role !== '系統管理員') {
-        showAlert('一般員工無權限修改員工資料', false);
+      const isEditing = document.getElementById('empIsEditing').value === '1';
+      const targetCode = document.getElementById('empCodeInput').value.trim();
+      const isAdmin = state.user && state.user.role === '系統管理員';
+      const canSelfEdit = canStaffEditSelfProfile();
+
+      if (!isAdmin && (!canSelfEdit || !isEditing || targetCode !== String(state.user.emp_code))) {
+        showAlert('目前無權限修改此員工資料', false);
         return;
       }
 
-      const isEditing = document.getElementById('empIsEditing').value === '1';
       const empObj = {
-        '員工編號': document.getElementById('empCodeInput').value.trim(),
+        '員工編號': targetCode,
         '姓名': document.getElementById('empNameInput').value.trim(),
         '班別': document.getElementById('empShiftSelect').value,
         '權限角色': document.getElementById('empRoleSelect').value,
