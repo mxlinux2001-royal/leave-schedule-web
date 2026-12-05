@@ -292,7 +292,6 @@
       background: #f1f5f9;
     }
 
-    /* 上班時間與職能對照表樣式 */
     .ref-table {
       width: 100%;
       border-collapse: collapse;
@@ -593,9 +592,10 @@
               <option value="全部" selected>全部</option>
               <option value="超休">超休（是否超休=是）</option>
               <option value="已附證明">已附證明=是</option>
-              <option value="期休">期休</option>
-              <option value="旅遊出國">旅遊出國</option>
-              <option value="店長特准">店長特准</option>
+              <option value="ROLE:PERIOD">期休</option>
+              <option value="ROLE:TRAVEL">旅遊出國</option>
+              <option value="ROLE:APPROVED">已審核</option>
+              <option value="ROLE:SPECIAL">店長特准</option>
             </select>
           </div>
         </div>
@@ -662,7 +662,7 @@
             </div>
             <div class="form-group">
               <label for="empWorkTimeInput">上班時間</label>
-              <input type="text" id="empWorkTimeInput" placeholder="例如：10:00" />
+              <input type="text" id="empWorkTimeInput" placeholder="例如：10:00~17:00" />
             </div>
             <div class="form-group">
               <label for="empWorkHoursInput">上班時數</label>
@@ -783,16 +783,37 @@
       '掏耳朵', '經膜刀', '孕婦腳底', '孕婦身體', '老點油壓', '老點腳底'
     ];
     const DISPLAY_SKILLS = ['腳底', '孕婦腳底', '孕婦身體', '刮痧', '拔罐', '老點油壓', '老點腳底'];
-    const PROOF_LEAVE_TYPES = ['待審核', '旅遊出國', '店長特准'];
 
-    const DEFAULT_RULES = [
-      { 假別: '自排假', 上期天數上限: 3, 下期天數上限: 3, 需要證明: '否', 可忽略名額上限: '否', 可忽略期別上限: '否', 員工可自行排假: '是' },
-      { 假別: '病事假', 上期天數上限: 1, 下期天數上限: 1, 需要證明: '否', 可忽略名額上限: '否', 可忽略期別上限: '否', 員工可自行排假: '是' },
-      { 假別: '待審核', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '是' },
-      { 假別: '期休', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '是' },
-      { 假別: '旅遊出國', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '是' },
-      { 假別: '店長特准', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '否' }
+    // 僅當試算表「假別規則」完全空白時才使用此備援預設
+    const FALLBACK_RULES = [
+      { 編號: '1', 假別: '自排假', 上期天數上限: 3, 下期天數上限: 3, 需要證明: '否', 可忽略名額上限: '否', 可忽略期別上限: '否', 員工可自行排假: '是' },
+      { 編號: '2', 假別: '病事假', 上期天數上限: 1, 下期天數上限: 1, 需要證明: '否', 可忽略名額上限: '否', 可忽略期別上限: '否', 員工可自行排假: '是' },
+      { 編號: '3', 假別: '待審核', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '是' },
+      { 編號: '4', 假別: '期休', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '是' },
+      { 編號: '5', 假別: '旅遊出國', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '是' },
+      { 編號: '6', 假別: '已審核', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '否' },
+      { 編號: '7', 假別: '店長特准', 上期天數上限: '不限', 下期天數上限: '不限', 需要證明: '否', 可忽略名額上限: '是', 可忽略期別上限: '是', 員工可自行排假: '否' }
     ];
+
+    const CODE_TO_ROLE = {
+      '1': 'SELF',
+      '2': 'PERSONAL',
+      '3': 'PENDING',
+      '4': 'PERIOD',
+      '5': 'TRAVEL',
+      '6': 'APPROVED',
+      '7': 'SPECIAL'
+    };
+
+    const NAME_TO_ROLE_FALLBACK = {
+      '自排假': 'SELF',
+      '病事假': 'PERSONAL',
+      '待審核': 'PENDING',
+      '期休': 'PERIOD',
+      '旅遊出國': 'TRAVEL',
+      '已審核': 'APPROVED',
+      '店長特准': 'SPECIAL'
+    };
 
     const state = {
       token: '',
@@ -801,7 +822,7 @@
       employees: [],
       fullEmployees: [],
       quotas: [],
-      rules: DEFAULT_RULES,
+      rules: FALLBACK_RULES,
       records: [],
       notes: []
     };
@@ -814,6 +835,40 @@
       document.getElementById('endDateInput').value = `${ym}-01`;
       pingServer();
     });
+
+    function normalizeRuleCode(raw) {
+      const s = String(raw ?? '').trim();
+      if (!s) return '';
+      if (/^\d+$/.test(s)) return String(Number(s));
+      return s;
+    }
+
+    function getLeaveRole(rule) {
+      if (!rule) return '';
+      const code = normalizeRuleCode(rule['編號'] !== undefined ? rule['編號'] : rule['假別編號']);
+      if (code && CODE_TO_ROLE[code]) return CODE_TO_ROLE[code];
+      const name = String(rule['假別'] || '').trim();
+      return NAME_TO_ROLE_FALLBACK[name] || '';
+    }
+
+    function getRuleByName(leaveName) {
+      const target = String(leaveName || '').trim();
+      return (state.rules || []).find(r => String(r['假別'] || '').trim() === target) || null;
+    }
+
+    function getRuleByRole(role) {
+      return (state.rules || []).find(r => getLeaveRole(r) === role) || null;
+    }
+
+    function getLeaveRoleByName(leaveName) {
+      const rule = getRuleByName(leaveName);
+      if (rule) return getLeaveRole(rule);
+      return NAME_TO_ROLE_FALLBACK[String(leaveName || '').trim()] || '';
+    }
+
+    function isProofAllowedRole(role) {
+      return role === 'PENDING' || role === 'TRAVEL' || role === 'APPROVED' || role === 'SPECIAL';
+    }
 
     function renderServiceCheckboxes() {
       const box = document.getElementById('serviceCheckboxGroup');
@@ -1053,7 +1108,8 @@
           String(a.員工編號).localeCompare(String(b.員工編號), undefined, { numeric: true })
         );
         state.quotas = res.quotas || [];
-        state.rules = (res.rules && res.rules.length > 0) ? mergeRules(res.rules) : DEFAULT_RULES;
+        // 假別設定完全以試算表「假別規則」為準
+        state.rules = (res.rules && res.rules.length > 0) ? res.rules : FALLBACK_RULES;
         state.records = (res.records || []).sort((a, b) =>
           String(a['員工編號']).localeCompare(String(b['員工編號']), undefined, { numeric: true }) ||
           String(a['休假日期']).localeCompare(String(b['休假日期']))
@@ -1065,6 +1121,7 @@
 
         populateEmployeeSelect();
         populateRuleSelect();
+        syncListConditionFilterLabels();
         renderScheduleTable(yearMonth);
         renderReferenceTables();
         renderPersonalSummary(yearMonth);
@@ -1074,14 +1131,22 @@
       }
     }
 
-    function mergeRules(sheetRules) {
-      const map = new Map();
-      DEFAULT_RULES.forEach(r => map.set(r['假別'], Object.assign({}, r)));
-      sheetRules.forEach(r => {
-        const name = String(r['假別'] || '').trim();
-        if (name) map.set(name, Object.assign({}, map.get(name) || {}, r));
+    function syncListConditionFilterLabels() {
+      const sel = document.getElementById('listConditionFilterSelect');
+      if (!sel) return;
+      const roleDefaults = {
+        'ROLE:PERIOD': '期休',
+        'ROLE:TRAVEL': '旅遊出國',
+        'ROLE:APPROVED': '已審核',
+        'ROLE:SPECIAL': '店長特准'
+      };
+      [...sel.options].forEach(opt => {
+        if (opt.value.startsWith('ROLE:')) {
+          const role = opt.value.slice(5);
+          const rule = getRuleByRole(role);
+          opt.textContent = (rule && rule['假別']) ? String(rule['假別']).trim() : roleDefaults[opt.value];
+        }
       });
-      return Array.from(map.values());
     }
 
     function populateEmployeeSelect() {
@@ -1179,7 +1244,9 @@
 
     function onLeaveTypeChange() {
       const typeName = document.getElementById('leaveTypeSelect').value;
-      const showProof = PROOF_LEAVE_TYPES.includes(typeName);
+      const rule = getRuleByName(typeName);
+      const role = getLeaveRole(rule) || getLeaveRoleByName(typeName);
+      const showProof = isProofAllowedRole(role) || (rule && isYes(rule['需要證明']));
       const hasProofWrap = document.getElementById('hasProofWrap');
       const hasProofCb = document.getElementById('hasProofCheckbox');
 
@@ -1192,15 +1259,15 @@
 
       const hintEl = document.getElementById('overQuotaHint');
       const editOverSelect = document.getElementById('editOverQuotaSelect');
-      if (typeName === '待審核') {
-        hintEl.textContent = '※ 假別為「待審核」，系統將自動設定「是否超休：是」。';
+      if (role === 'PENDING') {
+        hintEl.textContent = `※ 假別為「${typeName}」，系統將自動設定「是否超休：是」。`;
         hintEl.classList.remove('hidden');
         editOverSelect.value = '是';
-      } else if (typeName === '期休') {
-        hintEl.textContent = '※ 假別為「期休」：開始日期 1~15 日為上期、16~月底為下期，不管結束日期皆只新增一筆資料（不顯示於休假表日期格，僅顯示於備註）。';
+      } else if (role === 'PERIOD') {
+        hintEl.textContent = `※ 假別為「${typeName}」：開始日期 1~15 日為上期、16~月底為下期，不管結束日期皆只新增一筆資料（不顯示於休假表日期格，僅顯示於備註）。`;
         hintEl.classList.remove('hidden');
         editOverSelect.value = '否';
-      } else if (typeName === '旅遊出國' || typeName === '店長特准') {
+      } else if (role === 'TRAVEL' || role === 'APPROVED' || role === 'SPECIAL') {
         hintEl.textContent = `※ 假別為「${typeName}」，系統將自動設定「是否超休：否」。`;
         hintEl.classList.remove('hidden');
         editOverSelect.value = '否';
@@ -1214,7 +1281,9 @@
 
     function onProofCheckboxChange() {
       const typeName = document.getElementById('leaveTypeSelect').value;
-      const showProof = PROOF_LEAVE_TYPES.includes(typeName);
+      const rule = getRuleByName(typeName);
+      const role = getLeaveRole(rule) || getLeaveRoleByName(typeName);
+      const showProof = isProofAllowedRole(role) || (rule && isYes(rule['需要證明']));
       const checked = showProof && document.getElementById('hasProofCheckbox').checked;
       document.getElementById('proofUploadWrap').classList.toggle('hidden', !checked);
     }
@@ -1233,21 +1302,39 @@
       }
     }
 
-    function renderPersonalSummary(yearMonth) {
+    function renderPersonalSummary(yearMonth, empCodeOverride) {
       const box = document.getElementById('personalQuotaSummary');
-      const empCode = document.getElementById('targetEmpSelect').value || state.user.emp_code;
+      const empCode = empCodeOverride || document.getElementById('targetEmpSelect').value || (state.user && state.user.emp_code) || '';
       const empRecords = state.records.filter(r =>
         String(r['員工編號']) === String(empCode) &&
         String(r['年月']) === yearMonth
       );
-      const countBy = (period, leaveType) => empRecords.filter(r =>
-        r['上下期'] === period && (!leaveType || r['假別'] === leaveType)
+
+      const selfRule = getRuleByRole('SELF');
+      const personalRule = getRuleByRole('PERSONAL');
+      const periodRule = getRuleByRole('PERIOD');
+
+      const selfName = (selfRule && selfRule['假別']) || '自排假';
+      const personalName = (personalRule && personalRule['假別']) || '病事假';
+      const periodName = (periodRule && periodRule['假別']) || '期休';
+
+      const selfUpper1 = (selfRule && selfRule['上期天數上限'] !== undefined) ? selfRule['上期天數上限'] : 3;
+      const selfUpper2 = (selfRule && selfRule['下期天數上限'] !== undefined) ? selfRule['下期天數上限'] : 3;
+      const personalUpper1 = (personalRule && personalRule['上期天數上限'] !== undefined) ? personalRule['上期天數上限'] : 1;
+      const personalUpper2 = (personalRule && personalRule['下期天數上限'] !== undefined) ? personalRule['下期天數上限'] : 1;
+
+      const countDailyDays = (period) => empRecords.filter(r =>
+        r['上下期'] === period && getLeaveRoleByName(r['假別']) !== 'PERIOD'
+      ).length;
+
+      const countRole = (period, role) => empRecords.filter(r =>
+        r['上下期'] === period && getLeaveRoleByName(r['假別']) === role
       ).length;
 
       box.innerHTML = `
-        <strong>編號 ${empCode}（${yearMonth}）已排天數：</strong>
-        <span>上期（1~15日）：${countBy('上期')} 天（自排假 ${countBy('上期', '自排假')}/3、病事假 ${countBy('上期', '病事假')}/1、期休 ${countBy('上期', '期休')}）</span>
-        <span>下期（16~月底）：${countBy('下期')} 天（自排假 ${countBy('下期', '自排假')}/3、病事假 ${countBy('下期', '病事假')}/1、期休 ${countBy('下期', '期休')}）</span>
+        <strong>編號 ${escapeHtml(empCode)}（${escapeHtml(yearMonth)}）已排天數：</strong>
+        <span>上期（1~15日）：${countDailyDays('上期')} 天（${escapeHtml(selfName)} ${countRole('上期', 'SELF')}/${escapeHtml(selfUpper1)}、${escapeHtml(personalName)} ${countRole('上期', 'PERSONAL')}/${escapeHtml(personalUpper1)}、${escapeHtml(periodName)} ${countRole('上期', 'PERIOD')}）</span>
+        <span>下期（16~月底）：${countDailyDays('下期')} 天（${escapeHtml(selfName)} ${countRole('下期', 'SELF')}/${escapeHtml(selfUpper2)}、${escapeHtml(personalName)} ${countRole('下期', 'PERSONAL')}/${escapeHtml(personalUpper2)}、${escapeHtml(periodName)} ${countRole('下期', 'PERIOD')}）</span>
       `;
     }
 
@@ -1275,9 +1362,11 @@
       const empCode = document.getElementById('targetEmpSelect').value;
       const startDate = document.getElementById('startDateInput').value;
       const leaveType = document.getElementById('leaveTypeSelect').value;
-      const endDate = (leaveType === '期休') ? startDate : (document.getElementById('endDateInput').value || startDate);
+      const rule = getRuleByName(leaveType);
+      const role = getLeaveRole(rule) || getLeaveRoleByName(leaveType);
+      const endDate = (role === 'PERIOD') ? startDate : (document.getElementById('endDateInput').value || startDate);
       const exceptionReason = document.getElementById('exceptionReasonInput').value.trim();
-      const showProof = PROOF_LEAVE_TYPES.includes(leaveType);
+      const showProof = isProofAllowedRole(role) || (rule && isYes(rule['需要證明']));
       const hasProof = (showProof && document.getElementById('hasProofCheckbox').checked) ? '是' : '否';
       const syncPartner = document.getElementById('syncPartnerCheckbox').checked;
       const syncGroup = document.getElementById('syncGroupModifyCheckbox').checked;
@@ -1362,7 +1451,13 @@
       switchTab('add');
       document.getElementById('editingRecordId').value = rec['單號'];
       document.getElementById('editingSyncGroupId').value = rec['連動群組編號'] || '';
-      document.getElementById('targetEmpSelect').value = rec['員工編號'];
+
+      const empSelect = document.getElementById('targetEmpSelect');
+      empSelect.value = rec['員工編號'];
+      onTargetEmpChange();
+      // 明確以該筆假單員工編號更新底部「已排天數」摘要
+      renderPersonalSummary(document.getElementById('yearMonthSelect').value, rec['員工編號']);
+
       document.getElementById('startDateInput').value = rec['休假日期'];
       document.getElementById('endDateInput').value = rec['休假日期'];
       document.getElementById('endDateGroup').classList.add('hidden');
@@ -1377,15 +1472,18 @@
       }
       leaveSelect.value = rec['假別'];
 
-      document.getElementById('editOverQuotaSelect').value = (rec['假別'] === '店長特准' || rec['假別'] === '旅遊出國' || rec['假別'] === '期休')
-        ? '否'
-        : (rec['假別'] === '待審核' ? '是' : (rec['是否超休'] === '是' ? '是' : '否'));
+      const recRole = getLeaveRoleByName(rec['假別']);
+      document.getElementById('editOverQuotaSelect').value =
+        (recRole === 'SPECIAL' || recRole === 'APPROVED' || recRole === 'TRAVEL' || recRole === 'PERIOD')
+          ? '否'
+          : (recRole === 'PENDING' ? '是' : (rec['是否超休'] === '是' ? '是' : '否'));
 
       document.getElementById('exceptionReasonInput').value = rec['特例事由'] || '';
       document.getElementById('proofFileInput').value = '';
       onLeaveTypeChange();
 
-      if (PROOF_LEAVE_TYPES.includes(rec['假別'])) {
+      const curRule = getRuleByName(rec['假別']);
+      if (isProofAllowedRole(recRole) || (curRule && isYes(curRule['需要證明']))) {
         document.getElementById('hasProofCheckbox').checked = (rec['已附證明'] === '是');
         onProofCheckboxChange();
         updateProofLinkDisplay(rec['證明連結']);
@@ -1507,7 +1605,7 @@
       ];
 
       const jobRecords = state.records.filter(r => getEmployeeJob(r['員工編號']) === selectedJob);
-      const gridRecords = jobRecords.filter(r => String(r['假別']).trim() !== '期休');
+      const gridRecords = jobRecords.filter(r => getLeaveRoleByName(r['假別']) !== 'PERIOD');
       let tbodyHtml = '';
 
       shifts.forEach(sh => {
@@ -1545,8 +1643,9 @@
 
           dayColumnsData.forEach(col => {
             const rec = col.list[rIdx];
-            const isOver = rec && rec['假別'] !== '店長特准' && rec['假別'] !== '旅遊出國' && rec['假別'] !== '期休' &&
-              (rec['假別'] === '待審核' || rIdx >= col.limit || rec['是否超休'] === '是');
+            const role = rec ? getLeaveRoleByName(rec['假別']) : '';
+            const isExempt = (role === 'SPECIAL' || role === 'APPROVED' || role === 'TRAVEL' || role === 'PERIOD');
+            const isOver = rec && !isExempt && (role === 'PENDING' || rIdx >= col.limit || rec['是否超休'] === '是');
             const cellClass = col.isWeekend ? 'weekend-col' : '';
 
             if (rec) {
@@ -1661,7 +1760,6 @@
         }))
         .sort((a, b) => String(a['員工編號']).localeCompare(String(b['員工編號']), undefined, { numeric: true }));
 
-      // 動態從在職師傅資料彙整並排序所有上班時段
       const dynamicSlots = Array.from(
         new Set(activeMasters.map(e => e.computedRange).filter(Boolean))
       ).sort((a, b) => {
@@ -1734,7 +1832,10 @@
       });
 
       const sorted = [...sourceRecords]
-        .filter(r => String(r['假別']).trim() !== '店長特准')
+        .filter(r => {
+          const role = getLeaveRoleByName(r['假別']);
+          return role !== 'SPECIAL' && role !== 'APPROVED';
+        })
         .sort((a, b) => {
           if (String(a['員工編號']) !== String(b['員工編號'])) {
             return String(a['員工編號']).localeCompare(String(b['員工編號']), undefined, { numeric: true });
@@ -1747,6 +1848,7 @@
       sorted.forEach(r => {
         const code = String(r['員工編號']).trim();
         const type = String(r['假別']).trim();
+        const role = getLeaveRoleByName(type);
         const dateStr = String(r['休假日期']).trim();
         const period = String(r['上下期'] || '').trim();
 
@@ -1758,6 +1860,7 @@
           groups.push({
             code,
             type,
+            role,
             startDate: dateStr,
             endDate: dateStr,
             periods: new Set([period])
@@ -1770,10 +1873,10 @@
         const eShort = formatMonthDayNoLeadingZero(g.endDate);
         const rangeText = (g.startDate === g.endDate) ? sShort : `${sShort}~${eShort}`;
 
-        if (g.type === '旅遊出國') {
+        if (g.role === 'TRAVEL') {
           notesList.push(`${g.code}: ${rangeText}旅遊`);
-        } else if (g.type === '期休') {
-          const pText = g.periods.size === 1 ? `${[...g.periods][0]}期休` : '期休';
+        } else if (g.role === 'PERIOD') {
+          const pText = g.periods.size === 1 ? `${[...g.periods][0]}${g.type}` : g.type;
           notesList.push(`${g.code}: ${pText}`);
         }
       });
@@ -1824,8 +1927,9 @@
         visibleRecords = visibleRecords.filter(r => String(r['是否超休']).trim() === '是');
       } else if (condition === '已附證明') {
         visibleRecords = visibleRecords.filter(r => String(r['已附證明']).trim() === '是');
-      } else if (condition === '期休' || condition === '旅遊出國' || condition === '店長特准') {
-        visibleRecords = visibleRecords.filter(r => String(r['假別']).trim() === condition);
+      } else if (condition.startsWith('ROLE:')) {
+        const targetRole = condition.slice(5);
+        visibleRecords = visibleRecords.filter(r => getLeaveRoleByName(r['假別']) === targetRole);
       }
 
       visibleRecords = visibleRecords.slice().sort((a, b) =>
@@ -1840,9 +1944,11 @@
 
       tbody.innerHTML = visibleRecords.map(r => {
         const md = String(r['休假日期'] || '').slice(5).replace('-', '/');
-        const overText = (r['假別'] === '店長特准' || r['假別'] === '旅遊出國' || r['假別'] === '期休')
+        const role = getLeaveRoleByName(r['假別']);
+        const isExempt = (role === 'SPECIAL' || role === 'APPROVED' || role === 'TRAVEL' || role === 'PERIOD');
+        const overText = isExempt
           ? '否'
-          : ((r['假別'] === '待審核' || r['是否超休'] === '是')
+          : ((role === 'PENDING' || r['是否超休'] === '是')
               ? '<span style="color:var(--danger);font-weight:700;">是</span>'
               : '否');
         return `
@@ -1875,7 +1981,6 @@
         renderEmployeeTable();
         renderReferenceTables();
 
-        // 若為測試模式且一般員工可編輯自己資料，自動載入自己的資料進表單（不捲動）
         if (state.user && state.user.role !== '系統管理員' && canStaffEditSelfProfile()) {
           editEmployee(state.user.emp_code, false);
         }
